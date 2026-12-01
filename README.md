@@ -22,7 +22,7 @@
 
 <table>
 <tr>
-<td width="42%"><img src="zrzuty-github/gotowe/centrum-pamiec.webp" alt="Centrum sterowania z kapsułą Pamięć: zielony pierścień wokół ikony i napis 58% zajęte"></td>
+<td width="42%"><img src="zrzuty-github/gotowe/centrum-pamiec.webp" alt="Centrum sterowania z zaznaczoną kapsułą Pamięć: zielony pierścień wokół ikony i procent zajętej pamięci"></td>
 <td>
 
 ### 🟢 Pamięć w Centrum sterowania

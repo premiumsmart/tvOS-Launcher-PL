@@ -1,6 +1,6 @@
 # Galeria tvOS Launcher PL
 
-31 obrazów WebP o szerokości 1600 px, każdy poniżej 400 KB, bez metadanych EXIF i XMP: 24 w `gotowe/` i 7 plansz tematycznych w `gotowe/prezentacja/`. Pełne zrzuty mają proporcje ekranu 16:9, a wycinki i detale proporcje pokazanego elementu.
+33 obrazy WebP, każdy poniżej 400 KB, bez metadanych EXIF i XMP: 26 w `gotowe/` i 7 plansz tematycznych w `gotowe/prezentacja/`. Wszystkie mają 1600 px szerokości poza pionowym wycinkiem Centrum sterowania (`gotowe/centrum-pamiec.webp`, 610 px). Pełne zrzuty mają proporcje ekranu 16:9, a wycinki i detale proporcje pokazanego elementu.
 
 ## Od 2.3.0-pl: baner, odznaki i Centrum sterowania
 
