@@ -1822,6 +1822,57 @@ zmiana("PowerService.java", "wskaźnik głośności: start razem z usługą",
        '        serviceConnectedElapsedMs = SystemClock.elapsedRealtime();\n'
        '        ModPlGlosnosc.start(this);   // Mod PL: własny wskaźnik głośności\n')
 
+# Usługa przycisków ma w manifeście oryginału directBootAware, więc system łączy ją jeszcze przed odblokowaniem pamięci
+# użytkownika, a ustawienia launchera leżą w tej zablokowanej pamięci. Odczyt kończył się wywrotką procesu
+# (IllegalStateException „credential encrypted storage”; emulator Android 13 po zimnym starcie, 1.12.2026: najpierw
+# ModPlGlosnosc.start, potem isCaffeineEnabled w zdarzeniach dostępności oryginału). Do odblokowania usługa nie czyta
+# ustawień: klawisze zostają przy systemie, zdarzenia są pomijane, a ustawienia startowe usługi (poprawka przytrzymania
+# głośności, kofeina, czuwanie ADB, śledzenie odtwarzania) wczytuje modPlPoPolaczeniu po odblokowaniu
+# (odbiornik USER_UNLOCKED w ModPlGlosnosc.start).
+zmiana("PowerService.java", "start przed odblokowaniem: ustawienia startowe usługi dopiero po odblokowaniu",
+       '        handler.post(() -> {\n'
+       '            try {\n'
+       '                audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);\n'
+       '                syncVolumeHoldFix();\n'
+       '                syncCaffeine(this);\n'
+       '                LocalAdb.ensureKeepAliveWatchdog(this);\n'
+       '                MediaWatchService.ensureSessionTracking(this);\n'
+       '            } catch (Throwable ignored) {\n'
+       '            }\n'
+       '        });\n'
+       '    }\n',
+       '        handler.post(this::modPlPoPolaczeniu);   // Mod PL: przed odblokowaniem pamięci powtarza je ModPlGlosnosc\n'
+       '    }\n'
+       '\n'
+       '    /** Mod PL: wczytane ustawienia startowe tej usługi (raz na połączenie, po odblokowaniu pamięci). */\n'
+       '    private boolean modPlUstawieniaWczytane;\n'
+       '\n'
+       '    /** Mod PL: ustawienia startowe usługi; przed odblokowaniem pamięci użytkownika nie da się ich odczytać. */\n'
+       '    void modPlPoPolaczeniu() {\n'
+       '        try {\n'
+       '            audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);\n'
+       '            if (modPlUstawieniaWczytane || !ModPlGlosnosc.odblokowany(this)) return;\n'
+       '            modPlUstawieniaWczytane = true;\n'
+       '            syncVolumeHoldFix();\n'
+       '            syncCaffeine(this);\n'
+       '            LocalAdb.ensureKeepAliveWatchdog(this);\n'
+       '            MediaWatchService.ensureSessionTracking(this);\n'
+       '        } catch (Throwable ignored) {\n'
+       '        }\n'
+       '    }\n')
+
+zmiana("PowerService.java", "start przed odblokowaniem: klawisze zostają przy systemie",
+       '    protected boolean onKeyEvent(KeyEvent event) {\n'
+       '        if (event == null) return false;\n',
+       '    protected boolean onKeyEvent(KeyEvent event) {\n'
+       '        if (event == null) return false;\n'
+       '        if (!ModPlGlosnosc.odblokowany(this)) return false;   // Mod PL: przed odblokowaniem pamięci bez ustawień\n')
+
+zmiana("PowerService.java", "start przed odblokowaniem: zdarzenia dostępności pominięte",
+       '    public void onAccessibilityEvent(AccessibilityEvent e) {\n',
+       '    public void onAccessibilityEvent(AccessibilityEvent e) {\n'
+       '        if (!ModPlGlosnosc.odblokowany(this)) return;   // Mod PL: przed odblokowaniem pamięci bez ustawień\n')
+
 zmiana("PowerService.java", "wskaźnik głośności: zmiana bez paska systemowego",
        'AudioManager.FLAG_SHOW_UI);',
        'ModPlGlosnosc.flaga(this));', ile=3)

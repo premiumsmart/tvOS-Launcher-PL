@@ -121,11 +121,83 @@ final class ModPlGlosnosc {
     }
 
     /**
+     * Czy Android odblokował już pamięć użytkownika. Usługa dostępności launchera startuje razem z systemem, jeszcze
+     * przed odblokowaniem (directBootAware w manifeście oryginału), a ustawienia launchera leżą w tej zablokowanej
+     * pamięci: ich odczyt kończył się wywrotką procesu, a na Androidzie 10 wywrotka kasuje wybór domyślnego ekranu
+     * głównego (sprawdzone 1.12.2026 na emulatorze z Androidem 13 po zimnym starcie).
+     */
+    static boolean odblokowany(Context c) {
+        if (odblokowanoJuz || Build.VERSION.SDK_INT < 24) return true;
+        if (c == null) return false;
+        try {
+            android.os.UserManager um = (android.os.UserManager) c.getSystemService(Context.USER_SERVICE);
+            // pamięć raz odblokowana zostaje odblokowana do ponownego uruchomienia systemu
+            if (um == null || um.isUserUnlocked()) odblokowanoJuz = true;
+        } catch (Throwable t) {
+            odblokowanoJuz = true;
+        }
+        return odblokowanoJuz;
+    }
+
+    private static volatile boolean odblokowanoJuz;
+    /** Nasłuch odblokowania pamięci użytkownika, gdy usługa połączyła się przed nim. */
+    private static BroadcastReceiver poOdblokowaniu;
+
+    /**
      * Start usługi dostępności i włączenie opcji: nasłuch zmian głośności i odłączenie paska systemu (droga 1).
+     * Przed odblokowaniem pamięci użytkownika czeka na nie (do tego czasu klawiszami głośności zajmuje się system),
+     * a po odblokowaniu wczytuje też ustawienia startowe usługi ({@link PowerService#modPlPoPolaczeniu}).
+     * Żaden błąd tej opcji nie może zatrzymać usługi przycisków.
      */
     static void start(PowerService s) {
         if (s == null) return;
         final Context app = s.getApplicationContext();
+        if (!odblokowany(app)) {
+            czekajNaOdblokowanie(app);
+            // odblokowanie mogło przyjść w trakcie rejestracji nasłuchu i wtedy rozgłoszenie już nie dotrze
+            if (!odblokowany(app)) return;
+            przestanCzekac(app);
+        }
+        try {
+            uruchom(app);
+        } catch (Throwable t) {
+            ModPlDziennik.w(TAG, "start wskaźnika głośności: " + t);
+        }
+    }
+
+    private static synchronized void czekajNaOdblokowanie(final Context app) {
+        if (poOdblokowaniu != null) return;
+        poOdblokowaniu = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                przestanCzekac(app);
+                PowerService u = PowerService.instance;
+                ModPlDziennik.i(TAG, "pamięć użytkownika odblokowana: ustawienia usługi i wskaźnika"
+                        + (u == null ? " (usługa niepołączona)" : ""));
+                if (u == null) return;
+                u.modPlPoPolaczeniu();
+                start(u);
+            }
+        };
+        try {
+            app.registerReceiver(poOdblokowaniu, new IntentFilter(Intent.ACTION_USER_UNLOCKED));
+            ModPlDziennik.i(TAG, "usługa połączona przed odblokowaniem pamięci: ustawienia po odblokowaniu");
+        } catch (Throwable t) {
+            poOdblokowaniu = null;
+            ModPlDziennik.w(TAG, "nasłuch odblokowania: " + t);
+        }
+    }
+
+    private static synchronized void przestanCzekac(Context app) {
+        if (poOdblokowaniu == null) return;
+        try {
+            app.unregisterReceiver(poOdblokowaniu);
+        } catch (Throwable ignored) {
+        }
+        poOdblokowaniu = null;
+    }
+
+    private static void uruchom(final Context app) {
         if (!odbiornik) {
             odbiornik = true;
             IntentFilter f = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
@@ -296,7 +368,7 @@ final class ModPlGlosnosc {
      */
     static void poKlawiszuSystemu(final int kierunek) {
         final PowerService s = PowerService.instance;
-        if (s == null || !odlaczony || pelna || !Scenes.isModPlVolumeIndicator(s)) return;
+        if (s == null || !odlaczony || pelna || !odblokowany(s) || !Scenes.isModPlVolumeIndicator(s)) return;
         final long klawiszMs = SystemClock.uptimeMillis();
         naGlownym(new Runnable() {
             @Override
@@ -360,7 +432,8 @@ final class ModPlGlosnosc {
 
     /** Czy klawisze głośności obsługujemy sami i pokazujemy własny wskaźnik. */
     static boolean wlaczony(Context c) {
-        if (c == null || pelna || !Scenes.isModPlVolumeIndicator(c)) return false;
+        // przed odblokowaniem pamięci użytkownika ustawień nie da się odczytać: klawisze zostają przy systemie
+        if (c == null || pelna || !odblokowany(c) || !Scenes.isModPlVolumeIndicator(c)) return false;
         // Na telewizorach klawisze do nas nie docierają: bez odłączonego paska systemu wyszłyby dwa wskaźniki naraz.
         if (!odlaczony && !klawiszeDocieraja) return false;
         if (ButtonMapper.isVolumeHoldFixEnabled(c)
