@@ -11,6 +11,7 @@
 #  - d8 z build-tools 35.0.0 (wersja z 34.0.0 wywala się na klasach skompilowanych JDK 21),
 #  - klasy pakowane do jar przed d8 (lista plików z "$" w nazwach psuła wywołanie),
 #  - classes.dex dopisywany do APK Pythonem (Git Bash nie ma polecenia zip),
+#  - teksty: pl/zasoby.py nakłada polskie tłumaczenia moda na zasoby (od 2.3.0), pl/generuj.py słownik dla kodu moda,
 #  - własny, trwały klucz podpisu moda (ten sam przy każdej kolejnej wersji = aktualizacja bez utraty ustawień).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -26,8 +27,8 @@ SDK="${ANDROID_HOME:-$HOME/AppData/Local/Android/Sdk}"
 BT="$SDK/build-tools/34.0.0"
 BT_D8="$SDK/build-tools/35.0.0"
 JAR="$SDK/platforms/android-34/android.jar"
-WERSJA_KOD="${VERSION_CODE:-48}"
-WERSJA_NAZWA="${VERSION_NAME:-2.2.5-pl2}"
+WERSJA_KOD="${VERSION_CODE:-49}"
+WERSJA_NAZWA="${VERSION_NAME:-2.3.0-pl}"
 
 for f in "$BT/aapt2.exe" "$BT/zipalign.exe" "$BT_D8/lib/d8.jar" "$JAR"; do
     [ -e "$f" ] || { echo "Brak: $f" >&2; exit 1; }
@@ -37,8 +38,11 @@ rm -rf build && mkdir -p build/gen build/classes build/dex
 
 echo "[1/6] zasoby (aapt2)"
 echo "== Tłumaczenia i zmiany moda PL (od czystych źródeł z gita - ręczne zmiany w src/ przepadają, wszystkie zmiany idą przez pl/naloz.py)"
-git checkout -- src AndroidManifest.xml
+git checkout -- src AndroidManifest.xml res
 python -I pl/naloz.py
+# od 2.3.0 teksty oryginału są w zasobach: polski plik autora jest podkładem, a pl/zasoby.py nakłada na niego
+# nasze tłumaczenia (res/values-pl/strings.xml) i zmienione brzmienia angielskie (res/values/strings.xml)
+python -I pl/zasoby.py
 python -I pl/generuj.py
 # zasoby moda (np. model wykrywacza aut) trafiają do assets/mod_pl; folder czyścimy przy każdym buildzie, a zdjęcia
 # własnych scen zostają poza APK
@@ -51,9 +55,16 @@ for f in pl/zasoby/*; do
 done
 
 "$BT/aapt2.exe" compile --dir res -o build/res.zip
-"$BT/aapt2.exe" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml \
+"$BT/aapt2.exe" link -o build/linked.apk -I "$JAR" --manifest AndroidManifest.xml \
     -A assets --java build/gen --min-sdk-version 24 --target-sdk-version 34 \
     --version-code "$WERSJA_KOD" --version-name "$WERSJA_NAZWA" build/res.zip
+# jak w build.sh oryginału od 2.3.0: krótsze nazwy i ścieżki zasobów (mniejsze APK); ikony serwisów
+# (provider_*) zostają pod nazwami, bo kod szuka ich przez getIdentifier
+find res -type f -name 'provider_*' | while read -r f; do
+    base="$(basename "$f")"
+    echo "drawable/${base%.*}#no_collapse"
+done > build/aapt2_keep.cfg
+"$BT/aapt2.exe" optimize -o build/unsigned.apk --collapse-resource-names --shorten-resource-paths --resources-config-path build/aapt2_keep.cfg build/linked.apk
 
 echo "[2/6] kompilacja Javy"
 find src build/gen -name '*.java' > build/sources.txt

@@ -1,6 +1,8 @@
 package com.techgenius.tvoslauncher;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.os.Build;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -120,9 +122,128 @@ final class ModPlCentrum {
         return oryginal;
     }
 
-    /** Szerokość paska pamięci pod nazwą (węższa kapsuła tvOS mieści krótszy). */
-    static int pasekPamieci(Context c, float unit, float oryginal) {
-        return Math.round(unit * (uklad(c) == TVOS ? 50f : oryginal));
+    // ------------------------------------------------------------------ kapsuła „Pamięć” (od 2.3.0)
+    // Wybór użytkownika z 1.12.2026 (kanwa, wariant „C z kolorem”): nasz układ kapsuły, a zajętość pokazuje pierścień
+    // wokół pomniejszonej ikony kości, jak w widżecie Baterie w iOS. Łuk w zielonym systemowym Apple (tryb ciemny).
+
+    /** Zielony systemowy Apple w trybie ciemnym. */
+    static final int ZIELONY = 0xFF30D158;
+
+    /** Średnica pierścienia pamięci (px): w układach tvOS obejmuje ikonę kości pomniejszoną do ok. 70%. */
+    static int pierscien(Context c, float unit, int oryginal) {
+        if (!tv(c)) return oryginal;
+        return Math.round(unit * (uklad(c) == TVOS ? 28f : 34f));
+    }
+
+    /** Grubość kreski pierścienia (px): w układach tvOS cieńsza, bo w środku jest ikona, a nie liczba. */
+    static float gruboscPierscienia(Context c, float unit, float oryginal) {
+        return tv(c) ? Math.max(2f, unit * 2.4f) : oryginal;
+    }
+
+    /** Tor pierścienia: biel 25% na szkle, czerń 12% na białej kapsule zaznaczenia. */
+    static int torPierscienia(Context c, boolean jasneTlo, int oryginal) {
+        if (!tv(c)) return oryginal;
+        return jasneTlo ? 0x1F000000 : 0x40FFFFFF;
+    }
+
+    /** Łuk zajętości: w układach tvOS zawsze zielony Apple (oryginał zmienia kolor z zajętością). */
+    static int lukPierscienia(Context c, int oryginal) {
+        return tv(c) ? ZIELONY : oryginal;
+    }
+
+    /**
+     * W układach tvOS środek pierścienia zajmuje ikona kości pamięci (biała na szkle, ciemna na białej kapsule).
+     * Zwraca true, gdy środek jest już narysowany i oryginał ma nie rysować liczby procentów.
+     */
+    static boolean ikonaWPierscieniu(View pierscien, Canvas plotno, boolean jasneTlo) {
+        if (!tv(pierscien.getContext())) return false;
+        int w = pierscien.getWidth(), h = pierscien.getHeight();
+        int bok = Math.round(Math.min(w, h) * 0.52f);
+        if (bok <= 0) return true;
+        Bitmap ikona = Glyphs.get("memory", bok, jasneTlo ? 0xFF111114 : 0xFFFFFFFF);
+        if (ikona != null && !ikona.isRecycled()) {
+            plotno.drawBitmap(ikona, (w - bok) / 2f, (h - bok) / 2f, null);
+        }
+        return true;
+    }
+
+    /**
+     * Napis w jednej linii (np. „0° · Warszawa” w kafelku pogody): w układach tvOS 27 czcionka maleje, aż całość się
+     * zmieści (najwyżej do 72% wielkości), a dopiero potem napis jest ucinany. Dopasowanie powtarza się po każdej
+     * zmianie tekstu i szerokości.
+     */
+    static void zmiescWLinii(final TextView napis) {
+        if (!tv(napis.getContext())) return;
+        final float bazowy = napis.getTextSize();
+        final Runnable dopasuj = new Runnable() {
+            @Override
+            public void run() {
+                int dostepne = napis.getWidth() - napis.getPaddingLeft() - napis.getPaddingRight();
+                CharSequence tekst = napis.getText();
+                if (dostepne <= 0 || tekst == null || tekst.length() == 0) return;
+                android.graphics.Paint pedzel = new android.graphics.Paint(napis.getPaint());
+                pedzel.setTextSize(bazowy);
+                float szer = pedzel.measureText(tekst.toString());
+                float nowy = szer > dostepne ? Math.max(bazowy * 0.72f, bazowy * dostepne / szer * 0.98f) : bazowy;
+                if (Math.abs(nowy - napis.getTextSize()) > 0.5f) napis.setTextSize(TypedValue.COMPLEX_UNIT_PX, nowy);
+            }
+        };
+        napis.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l != or - ol) v.post(dopasuj);
+            }
+        });
+        napis.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int d) { }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                napis.post(dopasuj);
+            }
+        });
+        napis.post(dopasuj);
+    }
+
+    /**
+     * Stan pod nazwą po czyszczeniu pamięci. Pełne zdanie oryginału („Zwolniono 123 MB”, „Pamięć zoptymalizowana”)
+     * nie mieści się w kapsule układów tvOS, więc kapsuła pokazuje krótką wersję, a pełne zdanie zostaje w dymku.
+     */
+    static String stanPoCzyszczeniu(Context c, long zwolnioneMb, String pelny) {
+        if (!tv(c)) return pelny;
+        return zwolnioneMb > 0L ? "−" + zwolnioneMb + " MB" : I18n.t(c, "Done");
+    }
+
+    /**
+     * Kapsuła pamięci w układach tvOS: te same odstępy i czcionki co pozostałe kapsuły, a środek pierścienia
+     * wypada tam, gdzie środki ikon sąsiednich kapsuł (pierścień jest większy od ikony, więc wychodzi poza jej pole).
+     */
+    static void dopasujPamiec(Context c, LinearLayout kafel, View pierscien, TextView nazwa, TextView stan,
+                              int w, int h, float unit, int srednica) {
+        if (!tv(c) || nazwa == null) {
+            dopasuj(c, kafel, pierscien, nazwa, stan, w, h, unit, srednica);
+            return;
+        }
+        Ui.textSize(nazwa, 12.5f);
+        if (stan != null) Ui.textSize(stan, 10.5f);
+        int ikona = ikona(c, Math.round(unit * 25f), w, h, unit, false);
+        dopasuj(c, kafel, pierscien, nazwa, stan, w, h, unit, ikona);
+        if (duzy(w, h)) return;
+        boolean ciasny = uklad(c) == TVOS;
+        int nadmiar = Math.max(0, srednica - ikona);
+        int lewy = Math.round(unit * (ciasny ? 10f : 14f)) - nadmiar / 2;
+        int odIkony = Math.round(unit * (ciasny ? 7f : 10f)) - (nadmiar - nadmiar / 2);
+        kafel.setPadding(Math.max(0, lewy), 0, kafel.getPaddingRight(), 0);
+        View teksty = (View) nazwa.getParent();
+        ViewGroup.LayoutParams lp = teksty.getLayoutParams();
+        if (lp instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) lp).leftMargin = Math.max(0, odIkony);
+            teksty.setLayoutParams(lp);
+        }
     }
 
     /** Górny margines panelu: gdy wyższy panel nie mieści się pod domyślnym marginesem, przesuwa go w górę. */

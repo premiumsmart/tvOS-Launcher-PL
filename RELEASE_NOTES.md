@@ -1,43 +1,52 @@
-# tvOS Launcher PL 2.2.5-pl2
+![tvOS Launcher PL](https://raw.githubusercontent.com/premiumsmart/tvOS-Launcher-PL/main/zrzuty-github/gotowe/baner.webp)
 
-Polska wersja [tvOS Launcher autorstwa techgenius1](https://github.com/techgenius1/tvOS-Launcher), oparta na wersji 2.2.5.
+<p align="center"><a href="https://github.com/premiumsmart/tvOS-Launcher-PL/releases/download/2.3.0-pl/tvOS-Launcher-PL.apk"><img src="https://raw.githubusercontent.com/premiumsmart/tvOS-Launcher-PL/main/zrzuty-github/odznaki/wydania/pobierz-2.3.0-pl.png" alt="Pobierz APK 2.3.0-pl" height="44"></a></p>
 
-## Nowe w tej wersji
+Polska wersja [tvOS Launcher 2.3.0](https://github.com/techgenius1/tvOS-Launcher) od techgenius1 dla Android TV i Google TV z Androidem 7.0 lub nowszym.
 
-- **Okna widżetów w stylu tvOS 27**: „Najczęściej oglądane” i „Top filmy i seriale” z dużym kadrem na cały ekran i półką plakatów (czas trwania i kategoria wiekowa), mecze w kolorach drużyn, wiadomości w kolorze tapety, pogoda na przezroczystym szkle.
-- **Zaznaczenie ikon w doku w stylu tvOS 27**: powiększenie, miękki cień, jasna krawędź szkła i połysk, który przesuwa się za ruchem pilota. Nowa opcja **Krawędź jasnych ikon** (Ustawienia → Wygląd i sceny → Dok).
-- **Centrum sterowania w układzie tvOS 27**: duży kafel zasilania, kapsuły Wi-Fi, Nie przeszkadzać, Dźwięk i Usypianie, okrągłe przyciski, domyślnie przezroczyste tło. Dawny układ: **Ustawienia → Centrum sterowania → Układ centrum sterowania → Siatka (oryginał)**.
-- **Szklany wskaźnik głośności** (do wyboru): przy zmianie głośności pilotem zamiast paska Androida przy prawej krawędzi ekranu pokazuje się szklana pigułka w stylu tvOS. Wybierasz go w kreatorze, a po aktualizacji launcher raz o to zapyta. Działa na przystawkach z Androidem 10 lub nowszym w trybie stałego ADB; telewizory zostają przy swoim wskaźniku. Zmiana: **Ustawienia → Wygląd i sceny → Dok → Wskaźnik głośności**.
-- **Listy w ustawieniach i w kreatorze jak w tvOS 27**: zaznaczony wiersz to biała pigułka.
-- **Słowa jak w tvOS**: Centrum sterowania, Usypianie, Wyłącz zasilanie, Wł./Wył. Akcja kafelka zasilania nazywa się teraz **Czarny ekran** (to nie jest wygaszacz).
-- **Kreator zaleca tryb stałego ADB**: działają wtedy ostatnie aplikacje, aktualizacje przez ADB i wskaźnik głośności.
-- **Nowy styl zegara wygaszacza „Duży, w stylu »Portrety«”**: duże cyfry z mlecznego szkła, a rozmiar zegara jest dobierany do zdjęcia, żeby schował się za autem albo budynkiem (Ustawienia wygaszacza → Styl zegara).
-- **Lepsze wykrywanie aut** na tapetach i w wygaszaczu: zegar nie staje na aucie także wtedy, gdy auto widać z bliska od tyłu albo od przodu.
-- Poprawka błędu oryginału: po włączeniu albo wyłączeniu widżetu kafelek zmienia się od razu, bez ponownego uruchomienia.
+> [!TIP]
+> **Masz 2.2.0-pl lub nowszy?** Launcher sam zaproponuje tę wersję w **Ustawienia → Aktualizacje**. Ustawienia zostają.
 
-## Zmiany moda PL (bez zmian)
+## ✨ Najważniejsze
 
-- Pełne spolszczenie interfejsu, kreatora i pogody.
-- Kafelki i okna Liquid Glass: mecze z LiveScore i wynikami na żywo, „Najczęściej oglądane” z JustWatch dla Polski oraz pogoda.
-- Powiadomienia o golach ulubionych drużyn nad innymi aplikacjami.
-- Włączanie uprawnienia „Oglądaj dalej” przez lokalne ADB.
-- Nocne tapety z internetu: supercary, auta po tuningu i futurystyczne miasta; pomijanie zdjęć za dnia.
-- Szklany zegar chowający się za elementami zdjęcia oraz wykrywanie aut na telewizorze przez TensorFlow Lite.
-- Wygaszacz z tymi samymi zdjęciami i zegarem, z wyborem stylu cyfr.
-- Mod nie wyłącza debugowania USB ani ADB.
+- 🟢 **Pamięć w Centrum sterowania**: zielony pierścień zajętości wokół ikony. OK porządkuje pamięć, a aplikacja na ekranie zostaje; przytrzymane OK otwiera ostatnie aplikacje.
+- 🔎 **Wyszukiwarka z zakładkami**: Wszystkie, Filmy i TV, YouTube i wyszukiwanie w aplikacjach, także nad inną aplikacją.
+- 🧱 **Dok w 1–3 rzędach**: aplikacje przenosisz także między rzędami.
+- ⚡ **Lżejszy w spoczynku**: ekran główny i usługa przycisków prawie nie zajmują procesora.
+- ⬇️ **Pewniejsze aktualizacje**: instalacja przez ADB, a bez ADB ręcznie, prosto z okna aktualizacji.
+- 🗣️ **Słowa jak w tvOS 27**: Wróć, Ponów, Położenie, Dzisiaj, „Porządkuję…”.
 
-## Pobieranie
+## 🧹 Porządki
 
-[Pobierz tvOS-Launcher-PL.apk](https://github.com/premiumsmart/tvOS-Launcher-PL/releases/download/2.2.5-pl2/tvOS-Launcher-PL.apk)
+- Bez kafelków godzin modlitw, krykieta, notatek, kalendarza i czyszczenia pamięci (czyszczenie jest w Centrum sterowania).
+- „Teraz w kinach” jest domyślnie wyłączone: **Ustawienia → Wygląd i sceny → Ustawienia widżetów ekranu głównego**.
+- Kafelek „Wejścia” pokazuje się tylko tam, gdzie są gniazda HDMI albo AV, a nie na dekoderach z samym tunerem.
 
-Android TV / Google TV z Androidem 7.0 lub nowszym. Suma SHA-256 jest w załączonym pliku `SHA256SUMS.txt`.
+## 🛠️ Poprawki
 
-## Instalacja i aktualizacja
+- Przewijane wiersze ustawień nie wjeżdżają już pod tytuł strony.
+- Napisy sklejane z nazwą miasta mają spację („Wygląda na Warszawa”).
+- W kafelku pogody w Centrum sterowania mieści się cała nazwa miasta.
+- Lista zmian w oknie aktualizacji jest czystym tekstem, bez znaczników obrazków i tabel.
 
-- **Masz 2.2.5-pl albo 2.2.0-pl:** launcher sam zaproponuje tę wersję (**Ustawienia → Aktualizacje**). Ustawienia zostają. Po aktualizacji launcher raz zapyta, czy włączyć szklany wskaźnik głośności (tylko tam, gdzie zadziała).
-- **Masz starszy mod PL (2.1.5-pl30):** zainstaluj ten plik raz ręcznie, na poprzednią wersję. Kolejne wersje launcher pobierze już sam.
-- **Nowa instalacja:** przenieś APK na telewizor pendrive'em lub przez Send files to TV, otwórz w menedżerze plików i przejdź polski kreator. Jeśli system poprosi, zezwól temu menedżerowi na instalowanie nieznanych aplikacji.
+## 🧩 Zmiany oryginału 2.3.0 po polsku
 
-## Licencja
+- ADB Wi-Fi z parowaniem kodem dla Androida 11 i nowszego (np. Chromecast z Google TV bez portu 5555).
+- Nowy aktualizator: instalacja przez ADB w trzech krokach, instalacja ręczna jako zapas, a po aktualizacji launcher sam wraca na ekran.
+- Wyszukiwarka nad innymi aplikacjami (z Centrum sterowania albo z mapowania przycisków).
+- Kafelek pamięci zsynchronizowany z ostatnimi aplikacjami.
+- Launcher pamięta ostatnio zaznaczony kafelek.
+- Mniejsze zużycie procesora, karty graficznej i pamięci na ekranie głównym.
 
-Autor oryginału: [techgenius1](https://github.com/techgenius1/tvOS-Launcher). Kod jest na licencji Apache-2.0 (`LICENSE.txt`); informacje o autorstwie, zmianach moda i bibliotekach zawiera `NOTICE.txt`.
+## 📥 Jak zainstalować
+
+| Masz | Co zrobić |
+| :-- | :-- |
+| mod PL 2.2.0-pl lub nowszy | **Ustawienia → Aktualizacje → Zainstaluj**. Ustawienia zostają. |
+| mod PL 2.1.5-pl30 | Zainstaluj ten APK raz ręcznie, na poprzednią wersję. |
+| oryginał techgenius1 | Zapisz kopię ustawień (**Ustawienia → Informacje**), odinstaluj oryginał i zainstaluj ten APK. |
+| nic | Pobierz APK, przenieś go na telewizor, otwórz w menedżerze plików i przejdź polski kreator. |
+
+SHA-256: `e07bc2921a64a900f4adcdd152544f7feea7dd1badd393036e910a1f273b090d` (też w `SHA256SUMS.txt`).
+
+Autor oryginału: [techgenius1](https://github.com/techgenius1/tvOS-Launcher). Kod na licencji Apache-2.0 (`LICENSE.txt`); autorstwo, zmiany moda i biblioteki: `NOTICE.txt`.

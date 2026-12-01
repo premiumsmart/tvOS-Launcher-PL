@@ -1057,3 +1057,7 @@ P|tvOS 27, większy
 # Wygaszacz: duży zegar w stylu „Portrety” z tvOS 27 (ModPlWygaszacz.STYL_PORTRETY)
 E|Large, Portraits style
 P|Duży, w stylu „Portrety”
+
+# Kapsuła pamięci w układach tvOS 27 (od 2.3.0): krótki stan pod nazwą
+E|% used
+P|% zajęte

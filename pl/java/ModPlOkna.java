@@ -173,10 +173,27 @@ final class ModPlOkna {
      * Lista zmian w oknie aktualizacji: opis wydania z GitHuba jest w Markdownie, a TextView pokazuje surowy tekst.
      * Nagłówki tracą „#” (od drugiego poziomu wielkimi literami), „[tekst](adres)” zostaje samym tekstem,
      * znika pogrubienie i kod, a wypunktowania „- ” dostają kropkę „• ”.
+     * Od 2.3.0-pl opis wydania ma też grafiki i HTML (baner, przyciski, ramki „Wskazówka”, tabele, rozwijane sekcje):
+     * obrazki i znaczniki znikają, z ramki zostaje sam tekst, wiersz tabeli zmienia się w punkt „• a — b”,
+     * a nagłówek rozwijanej sekcji zostaje jako zwykły wiersz.
      */
     static String bezMarkdown(String s) {
         if (s == null) return "";
         String t = s.replace("\r\n", "\n");
+        t = t.replaceAll("(?s)<!--.*?-->", "");
+        t = t.replaceAll("(?is)<picture\\b.*?</picture>", "");
+        t = t.replaceAll("(?i)<(img|source)\\b[^>]*>", "");
+        t = t.replaceAll("\\[!\\[[^\\]\\n]*\\]\\([^)\\s]*\\)\\]\\([^)\\s]*\\)", "");
+        t = t.replaceAll("!\\[[^\\]\\n]*\\]\\([^)\\s]*\\)", "");
+        t = t.replaceAll("(?i)<summary\\b[^>]*>", "\n").replaceAll("(?i)</summary>", "\n");
+        t = t.replaceAll("(?i)<br\\s*/?>", "\n");
+        t = t.replaceAll("<[^>\\n]+>", "");
+        t = t.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&");
+        t = t.replaceAll("(?m)^[ \\t]*>[ \\t]*\\[![A-Za-z]+\\][ \\t]*$\\n?", "");
+        t = t.replaceAll("(?m)^[ \\t]*>[ \\t]?", "");
+        t = t.replaceAll("(?m)^[ \\t]*```.*$\\n?", "");
+        t = t.replaceAll("(?m)^[ \\t]*(?:-{3,}|\\*{3,}|_{3,})[ \\t]*$", "");
+        t = tabeleNaPunkty(t);
         java.util.regex.Matcher m = MD_NAGLOWEK.matcher(t);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
@@ -191,6 +208,39 @@ final class ModPlOkna {
         t = t.replaceAll("(?m)^([ \\t]*)[-*][ \\t]+", "$1• ");
         t = t.replaceAll("\\n{3,}", "\n\n");
         return t.trim();
+    }
+
+    /**
+     * Tabela Markdown w liście zmian: wiersz nagłówka i wiersz z kreskami znikają, a każdy kolejny wiersz
+     * „| a | b |” staje się punktem „- a — b” (dalej bezMarkdown zamienia „- ” na „• ”).
+     */
+    private static String tabeleNaPunkty(String t) {
+        String[] wiersze = t.split("\n", -1);
+        StringBuilder wynik = new StringBuilder();
+        for (int i = 0; i < wiersze.length; i++) {
+            String w = wiersze[i].trim();
+            boolean wierszTabeli = w.startsWith("|") && w.endsWith("|") && w.length() > 1;
+            boolean nastepnyKreski = i + 1 < wiersze.length
+                    && wiersze[i + 1].trim().matches("\\|?[ \\t]*:?-{2,}:?[ \\t]*(\\|[ \\t]*:?-{2,}:?[ \\t]*)*\\|?");
+            if (wierszTabeli && nastepnyKreski) {
+                i++;   // nagłówek tabeli i wiersz z kreskami
+                continue;
+            }
+            if (wierszTabeli) {
+                StringBuilder punkt = new StringBuilder();
+                for (String komorka : w.substring(1, w.length() - 1).split("\\|")) {
+                    String k = komorka.trim();
+                    if (k.isEmpty()) continue;
+                    if (punkt.length() > 0) punkt.append(" — ");
+                    punkt.append(k);
+                }
+                if (punkt.length() > 0) wynik.append("- ").append(punkt);
+            } else {
+                wynik.append(wiersze[i]);
+            }
+            if (i + 1 < wiersze.length) wynik.append('\n');
+        }
+        return wynik.toString();
     }
 
     /** Zwraca true, gdy okno zostało pokazane (wtedy stary kod się nie wykonuje). */

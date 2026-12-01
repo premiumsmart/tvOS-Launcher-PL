@@ -2,6 +2,17 @@
 
 31 obrazów WebP o szerokości 1600 px, każdy poniżej 400 KB, bez metadanych EXIF i XMP: 24 w `gotowe/` i 7 plansz tematycznych w `gotowe/prezentacja/`. Pełne zrzuty mają proporcje ekranu 16:9, a wycinki i detale proporcje pokazanego elementu.
 
+## Od 2.3.0-pl: baner, odznaki i Centrum sterowania
+
+| Plik | Zawartość |
+| --- | --- |
+| `gotowe/baner.webp` | Baner README i opisów wydań (1600 × 600): ekran główny jako „telewizor” na poświacie w kolorach tapety; bez numeru wersji, więc nie zmienia się przy kolejnych wydaniach |
+| `gotowe/centrum-pamiec.webp` | Centrum sterowania 2.3.0-pl z zaznaczoną kapsułą „Pamięć” i zielonym pierścieniem zajętości (emulator) |
+| `odznaki/*-ciemny.png`, `odznaki/*-jasny.png` | Przyciski i pigułki pod banerem README dla ciemnego i jasnego motywu GitHuba (PNG w skali 2, font Inter); „Pobierz APK” i „Wydanie” mają numer wersji i powstają od nowa przy każdym wydaniu |
+| `odznaki/wydania/pobierz-<wersja>.png` | Przycisk „Pobierz APK” w opisie danego wydania |
+
+Plansze w `gotowe/prezentacja/` z galerii README (mecze, filmy, pogoda, dok, kreator, wygaszacz) od 2.3.0-pl mają podpis „tvOS Launcher PL” bez numeru wersji.
+
 ## Okładka i plansze 2.2.5-pl2
 
 | Plik | Zawartość |

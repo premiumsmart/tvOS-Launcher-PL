@@ -94,6 +94,7 @@ final class SceneHome {
     final List<View> shelfCards = new ArrayList<>();
     FrameLayout dashboardBox;
     final List<View> dashboardCards = new ArrayList<>();
+    private int focusedDashboardIdx = 0;
     private boolean dashboardHiding;
     static final int MAX_SHELF_ITEMS = 5;
     private final Map<String, List<WatchCardData>> pkgWatchCache = new java.util.concurrent.ConcurrentHashMap<>();
@@ -109,6 +110,11 @@ final class SceneHome {
     TextView dockLabel;
     final List<View> dockTiles = new ArrayList<>();
     final List<MainActivity.AppEntry> dockEntries = new ArrayList<>();
+    private final List<List<Integer>> dockRowTileIndices = new ArrayList<>();
+    private final List<Integer> dockTileRowOf = new ArrayList<>();
+    private final List<Integer> dockVisualToBucketRow = new ArrayList<>();
+    private int cwSourceDockIdx = -1;
+    private int cwSourceDockRow = -1;
 
     private final Map<String, Bitmap> logoCache = new HashMap<>();
     private Bitmap demoArt1, demoArt2, demoArt3;
@@ -513,7 +519,7 @@ final class SceneHome {
         int left = SleepReceiver.timerLeft(host);
         int mSize = dp(42);
         if (left > 0) {
-            moonText.setText(left + I18n.s(host, "m", " dk"));
+            moonText.setText(left + I18n.resourceString(host, R.string.text_m));
             moonText.setVisibility(View.VISIBLE);
             moonBtn.setPadding(dp(13), 0, dp(14), 0);
         } else {
@@ -529,18 +535,33 @@ final class SceneHome {
     static final float SHELF_LEFT_DP = 40, SHELF_TOP_DP = 336, SHELF_HEADER_GAP_DP = 7;
     static final float SHELF_CARD_W_DP = 282, SHELF_CARD_H_DP = 64, SHELF_CARD_GAP_DP = 12;
 
-    int getShelfTopPx() {
-        int rows = Scenes.getDockRows(host);
+    private int getDockClearTopPx() {
+        int rows = dockRowTileIndices.isEmpty() ? Scenes.getDockRows(host) : dockRowTileIndices.size();
+        rows = Math.max(1, Math.min(3, rows));
         float scale = Scenes.getDockScaleFactor(host);
         int tileSize = Math.max(dp(26), Math.round(dp(54) * scale));
         int tileGap = Math.max(dp(4), Math.round(dp(10) * scale));
         int padV = Math.max(dp(6), Math.round(dp(10) * scale));
         int dockBoxH = 2 * padV + rows * tileSize + Math.max(0, rows - 1) * tileGap;
         int tooltipH = Scenes.isDockNamesShown(host) ? (dp(26) + dp(5) + dp(5)) : 0;
-        int dockTop = host.screenH - dp(14) - dockBoxH - tooltipH;
+        return host.screenH - dp(14) - dockBoxH - tooltipH;
+    }
+
+    int getShelfTopPx() {
+        int dockClearTop = getDockClearTopPx();
         int cardAreaH = dp(96);
         int dockPadAbove = dp(4);
-        return Math.max(dp(190), Math.min(dp(SHELF_TOP_DP), dockTop - dockPadAbove - cardAreaH));
+        return Math.max(dp(176), Math.min(dp(SHELF_TOP_DP), dockClearTop - dockPadAbove - cardAreaH));
+    }
+
+    int getDashboardTopPx() {
+        int dockClearTop = getDockClearTopPx();
+        // Widget cards are taller than CW cards (6dp top pad + 96dp card height = 102dp visual bottom).
+        // Reserve 14dp clean breathing space above the dock (and above the app title tooltip when shown).
+        int widgetVisualH = dp(102);
+        int desiredGap = dp(14);
+        int defaultTop = dp(SHELF_TOP_DP) - dp(2);
+        return Math.max(dp(166), Math.min(defaultTop, dockClearTop - desiredGap - widgetVisualH));
     }
 
     void updateShelfAndDashboardTopMargin() {
@@ -554,7 +575,7 @@ final class SceneHome {
         }
         if (dashboardBox != null && dashboardBox.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) dashboardBox.getLayoutParams();
-            int dbTop = topPx - dp(2);
+            int dbTop = getDashboardTopPx();
             if (dlp.topMargin != dbTop) {
                 dlp.topMargin = dbTop;
                 dashboardBox.setLayoutParams(dlp);
@@ -577,7 +598,7 @@ final class SceneHome {
         shelfHeader.setTypeface(Ui.font(host, "semibold"));
         shelfHeader.setTextColor(0xC7F4F4F6);
         shelfHeader.setShadowLayer(dp(6), 0, dp(1), 0x80000000);
-        shelfHeader.setText(I18n.s(host, "Continue watching", "İzlemeye devam et"));
+        shelfHeader.setText(I18n.resourceString(host, R.string.text_continue_watching_5df929));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hlp.bottomMargin = 0;
@@ -624,7 +645,7 @@ final class SceneHome {
                 Gravity.TOP | Gravity.START);
         dlp.leftMargin = dp(SHELF_LEFT_DP);
         dlp.rightMargin = dp(SHELF_LEFT_DP);
-        dlp.topMargin = getShelfTopPx() - dp(2);
+        dlp.topMargin = getDashboardTopPx();
         overlay.addView(dashboardBox, dlp);
     }
 
@@ -738,12 +759,18 @@ final class SceneHome {
             hideDashboardImmediate();
             return;
         }
-        for (View card : dashboardCards) {
+        for (int i = 0; i < dashboardCards.size(); i++) {
+            final int cardIdx = i;
+            final View card = dashboardCards.get(i);
             final View.OnFocusChangeListener prev = card.getOnFocusChangeListener();
             card.setOnFocusChangeListener((v, has) -> {
+                if (has) focusedDashboardIdx = cardIdx;
                 if (prev != null) prev.onFocusChange(v, has);
                 if (!has) overlay.post(this::syncDashboardIfFocusChanged);
             });
+        }
+        if (focusedDashboardIdx >= dashboardCards.size()) {
+            focusedDashboardIdx = Math.max(0, dashboardCards.size() - 1);
         }
         dashboardBox.addView(row, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -768,6 +795,24 @@ final class SceneHome {
         if (focusedIdx >= 0 && !dashboardCards.isEmpty()) {
             dashboardCards.get(Math.min(focusedIdx, dashboardCards.size() - 1)).requestFocus();
         }
+    }
+
+    private void focusRememberedDashboardCard() {
+        if (dashboardCards.isEmpty()) return;
+        int idx = Math.max(0, Math.min(focusedDashboardIdx, dashboardCards.size() - 1));
+        focusedDashboardIdx = idx;
+        View target = dashboardCards.get(idx);
+        if (idx == 0) {
+            android.view.ViewParent p = target.getParent();
+            while (p instanceof View) {
+                if (p instanceof android.widget.HorizontalScrollView) {
+                    ((android.widget.HorizontalScrollView) p).smoothScrollTo(0, 0);
+                    break;
+                }
+                p = p.getParent();
+            }
+        }
+        target.requestFocus();
     }
 
     void hideDashboardImmediate() {
@@ -811,7 +856,7 @@ final class SceneHome {
 
     void refreshKeepWatching() {
         if (shelfRow == null) return;
-        shelfHeader.setText(I18n.s(host, "Continue watching", "İzlemeye devam et"));
+        shelfHeader.setText(I18n.resourceString(host, R.string.text_continue_watching_5df929));
         if (!host.cwEnabled() || moreExpanded) {
             pkgWatchCache.clear();
             hideShelf();
@@ -918,7 +963,7 @@ final class SceneHome {
     private void showShelfForPackage(View tile, String pkg) {
         activeShelfTile = tile;
         activeShelfPkg = pkg;
-        shelfHeader.setText(I18n.s(host, "Continue watching", "İzlemeye devam et"));
+        shelfHeader.setText(I18n.resourceString(host, R.string.text_continue_watching_5df929));
         List<WatchCardData> cached = pkgWatchCache.get(pkg);
         if (cached != null && !cached.isEmpty()) {
             hideDashboard();
@@ -1046,7 +1091,7 @@ final class SceneHome {
                         c.pkg = pkg;
                         c.appName = appName;
                         c.title = (it.title == null || it.title.isEmpty())
-                                ? (it.isSeries() ? I18n.s(host, "Series", "Dizi") : I18n.s(host, "Movie", "Film"))
+                                ? (it.isSeries() ? I18n.resourceString(host, R.string.text_series) : I18n.resourceString(host, R.string.text_movie))
                                 : it.title;
                         StringBuilder sub = new StringBuilder();
                         if (it.season >= 0 && it.episode >= 0) sub.append('S').append(it.season).append(" · E").append(it.episode);
@@ -1054,12 +1099,12 @@ final class SceneHome {
                         long leftMin = Math.max(0, it.duration - it.position) / 60_000L;
                         if (it.upNext) {
                             if (sub.length() > 0) sub.append(" · ");
-                            sub.append(I18n.s(host, "Up next", "Sıradaki"));
+                            sub.append(I18n.resourceString(host, R.string.text_up_next));
                         } else if (leftMin > 0) {
                             if (sub.length() > 0) sub.append(" · ");
-                            sub.append(leftMin).append(I18n.s(host, " min left", " dk kaldı"));
+                            sub.append(leftMin).append(I18n.resourceString(host, R.string.text_min_left));
                         }
-                        if (sub.length() == 0) sub.append(I18n.s(host, "Resume playback", "Oynatmaya devam et"));
+                        if (sub.length() == 0) sub.append(I18n.resourceString(host, R.string.text_resume_playback));
                         c.subtitle = sub.toString();
                         c.progress = (float) Math.max(0.05, Math.min(1.0, it.fraction()));
                         String base = it.baseId();
@@ -1086,13 +1131,13 @@ final class SceneHome {
             c.appName = appName;
             c.title = it.title;
             if (it.remainingMin > 0 && it.overview != null && !it.overview.isEmpty() && !it.overview.equals(it.title)) {
-                c.subtitle = it.overview + " · " + it.remainingMin + I18n.s(host, " min left", " dk kaldı");
+                c.subtitle = it.overview + " · " + it.remainingMin + I18n.resourceString(host, R.string.text_min_left);
             } else if (it.remainingMin > 0) {
-                c.subtitle = it.remainingMin + I18n.s(host, " min left", " dk kaldı");
+                c.subtitle = it.remainingMin + I18n.resourceString(host, R.string.text_min_left);
             } else if (it.overview != null && !it.overview.isEmpty()) {
                 c.subtitle = it.overview;
             } else {
-                c.subtitle = I18n.s(host, "Resume playback", "Oynatmaya devam et");
+                c.subtitle = I18n.resourceString(host, R.string.text_resume_playback);
             }
             c.progress = it.progress > 0 ? it.progress : 0.08f;
             c.backdropUrl = it.backdrop;
@@ -1486,12 +1531,12 @@ final class SceneHome {
         final int classicIdx = Math.max(0, host.classicCwCards.indexOf(anchor));
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        labels.add(I18n.s(host, "Resume", "Devam Et"));
+        labels.add(I18n.resourceString(host, R.string.text_resume_45e750));
         actions.add(() -> openWatchCard(d));
         int destructive = -1;
         if (d.removable && d.key != null) {
             destructive = labels.size();
-            labels.add(I18n.s(host, "Remove from Keep Watching", "İzlemeye Devam Et'ten Kaldır"));
+            labels.add(I18n.resourceString(host, R.string.text_remove_from_keep_watching));
             actions.add(() -> {
                 MediaWatchService.Store.remove(host, d.key, d.pkg, d.title);
                 lastWatchSig = "";
@@ -1677,8 +1722,9 @@ final class SceneHome {
             return;
         }
         dockLabel.setText(text);
-        float lblZ = dp(32);
+        float lblZ = dp(40);
         if (dockLabel.getTranslationZ() != lblZ) dockLabel.setTranslationZ(lblZ);
+        if (dockBox != null && dockBox.getTranslationZ() != 0f) dockBox.setTranslationZ(0f);
         if (dockContainer != null) {
             float contZ = dp(24);
             if (dockContainer.getTranslationZ() != contZ) dockContainer.setTranslationZ(contZ);
@@ -1688,13 +1734,25 @@ final class SceneHome {
         }
         Runnable align = () -> {
             if (dockBox == null || dockBox.getWidth() <= 0 || tile.getWidth() <= 0) return;
-            View parent = (View) tile.getParent();
+            View parent = (tile.getParent() instanceof View) ? (View) tile.getParent() : null;
             int rowLeft = parent != null ? parent.getLeft() : 0;
             float tileCenterInDock = rowLeft + tile.getLeft() + tile.getWidth() / 2f;
             float dockCenter = dockBox.getWidth() / 2f;
             dockLabel.setTranslationX(tileCenterInDock - dockCenter);
-            // Always position tooltip above the top of the dock as always-on-top
-            dockLabel.setTranslationY(0f);
+
+            int idx = dockTiles.indexOf(tile);
+            int visualRow = (idx >= 0 && idx < dockTileRowOf.size()) ? dockTileRowOf.get(idx) : 0;
+            if (visualRow <= 0 || parent == null) {
+                // Row 1: sit cleanly right above the top of the dock
+                dockLabel.setTranslationY(0f);
+            } else {
+                // Row 2 / Row 3: float directly above the focused icon itself, always-on-top over upper row icons
+                float focusedTileTopInContainer = dockBox.getTop() + parent.getTop() + tile.getTop()
+                        - tile.getHeight() * 0.065f;
+                float targetBottom = focusedTileTopInContainer - dp(4);
+                dockLabel.setTranslationY(targetBottom - dockLabel.getBottom());
+            }
+            dockLabel.invalidate();
         };
         if (dockBox != null && dockBox.getWidth() > 0 && tile.getWidth() > 0
                 && !dockBox.isLayoutRequested() && !tile.isLayoutRequested()) {
@@ -1836,8 +1894,10 @@ final class SceneHome {
         dockBox.removeAllViews();
         dockTiles.clear();
         dockEntries.clear();
+        dockRowTileIndices.clear();
+        dockTileRowOf.clear();
+        dockVisualToBucketRow.clear();
         moreExpanded = false;
-        updateShelfAndDashboardTopMargin();
 
         float scale = Scenes.getDockScaleFactor(host);
         int tileSize = Math.max(dp(26), Math.round(dp(54) * scale));
@@ -1883,42 +1943,111 @@ final class SceneHome {
         currentMaxSingleRowApps = maxDockApps;
 
         List<MainActivity.AppEntry> visibleApps = homePool.subList(0, Math.min(maxDockApps, homePool.size()));
-        dockEntries.addAll(visibleApps);
 
-        // Add Gear tile
         MainActivity.AppEntry gearEntry = new MainActivity.AppEntry();
         gearEntry.key = GEAR_KEY;
-        gearEntry.label = I18n.s(host, "Settings", "Ayarlar");
-        dockEntries.add(gearEntry);
+        gearEntry.label = I18n.resourceString(host, R.string.text_settings);
 
-        // Only show Other Apps (...) tile if there are apps in Other Apps or overflow apps from the dock
+        MainActivity.AppEntry moreEntry = null;
         if (hasAnyOtherOrOverflow) {
-            MainActivity.AppEntry moreEntry = new MainActivity.AppEntry();
+            moreEntry = new MainActivity.AppEntry();
             moreEntry.key = MORE_KEY;
-            moreEntry.label = I18n.s(host, "Other apps", "Diğer uygulamalar");
-            dockEntries.add(moreEntry);
+            moreEntry.label = I18n.resourceString(host, R.string.text_other_apps_5ccac2);
         }
 
-        LinearLayout row = null;
-        for (int i = 0; i < dockEntries.size(); i++) {
-            if (i % cols == 0) {
-                row = new LinearLayout(host);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setClipChildren(false);
-                row.setClipToPadding(false);
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                if (i > 0) rlp.topMargin = tileGap;
-                dockBox.addView(row, rlp);
-            }
-            View tile = buildDockTile(dockEntries.get(i), i, tileSize, scale);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(tileSize, tileSize);
-            if (i % cols != 0) tlp.leftMargin = tileGap;
-            row.addView(tile, tlp);
-            dockTiles.add(tile);
+        // Group apps into explicit dock rows (default row 0 overflows naturally into rows 1/2
+        // identical to sequential layout, while apps explicitly moved to Row 2 / Row 3 appear
+        // directly on their assigned row even when Row 1 isn't full).
+        List<List<MainActivity.AppEntry>> buckets = new ArrayList<>(dockRows);
+        for (int r = 0; r < dockRows; r++) {
+            buckets.add(new ArrayList<>());
         }
-        focusedDockIdx = Math.max(0, Math.min(savedFocusIdx, dockTiles.size() - 1));
+        if (dockRows <= 1) {
+            buckets.get(0).addAll(visibleApps);
+            buckets.get(0).add(gearEntry);
+            if (moreEntry != null) buckets.get(0).add(moreEntry);
+        } else {
+            for (MainActivity.AppEntry e : visibleApps) {
+                int prefRow = Math.min(dockRows - 1, Scenes.getAppDockRow(host, e.key));
+                int placed = -1;
+                if (buckets.get(prefRow).size() < cols) {
+                    placed = prefRow;
+                } else {
+                    for (int step = 1; step < dockRows; step++) {
+                        int cand = (prefRow + step) % dockRows;
+                        if (buckets.get(cand).size() < cols) {
+                            placed = cand;
+                            break;
+                        }
+                    }
+                }
+                if (placed >= 0) {
+                    buckets.get(placed).add(e);
+                }
+            }
+            // Place Gear (and More) into the first row that fits them together, or spill individually.
+            int specialCount = moreEntry != null ? 2 : 1;
+            int specialRow = -1;
+            for (int r = 0; r < dockRows; r++) {
+                if (buckets.get(r).size() + specialCount <= cols) {
+                    specialRow = r;
+                    break;
+                }
+            }
+            if (specialRow >= 0) {
+                buckets.get(specialRow).add(gearEntry);
+                if (moreEntry != null) buckets.get(specialRow).add(moreEntry);
+            } else {
+                for (int r = 0; r < dockRows; r++) {
+                    if (buckets.get(r).size() < cols) {
+                        buckets.get(r).add(gearEntry);
+                        break;
+                    }
+                }
+                if (moreEntry != null) {
+                    for (int r = 0; r < dockRows; r++) {
+                        if (buckets.get(r).size() < cols) {
+                            buckets.get(r).add(moreEntry);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        for (int r = 0; r < dockRows; r++) {
+            List<MainActivity.AppEntry> bucket = buckets.get(r);
+            if (bucket.isEmpty()) continue;
+            int visualRowIdx = dockRowTileIndices.size();
+            List<Integer> rowTileList = new ArrayList<>(bucket.size());
+            dockRowTileIndices.add(rowTileList);
+            dockVisualToBucketRow.add(r);
+
+            LinearLayout row = new LinearLayout(host);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (visualRowIdx > 0) rlp.topMargin = tileGap;
+            dockBox.addView(row, rlp);
+
+            for (int c = 0; c < bucket.size(); c++) {
+                MainActivity.AppEntry entry = bucket.get(c);
+                int flatIdx = dockEntries.size();
+                dockEntries.add(entry);
+                View tile = buildDockTile(entry, flatIdx, tileSize, scale);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(tileSize, tileSize);
+                if (c > 0) tlp.leftMargin = tileGap;
+                row.addView(tile, tlp);
+                dockTiles.add(tile);
+                rowTileList.add(flatIdx);
+                dockTileRowOf.add(visualRowIdx);
+            }
+        }
+        updateShelfAndDashboardTopMargin();
+        focusedDockIdx = Math.max(0, Math.min(savedFocusIdx, Math.max(0, dockTiles.size() - 1)));
         dockBox.requestLayout();
         dockBox.invalidate();
         if (dockContainer != null) {
@@ -2013,9 +2142,14 @@ final class SceneHome {
             if (has) {
                 focusedDockIdx = index;
                 if (moveDockIdx >= 0) {
-                    updateDockTooltip(v, I18n.s(host,
-                            "Move " + a.label + "  ·  Left/Right, OK when done",
-                            a.label + " taşınıyor  ·  Sol/Sağ, bitince OK"));
+                    boolean multiRow = Scenes.getDockRows(host) > 1;
+                    String label = String.valueOf(a.label);
+                    if (multiRow) {
+                        updateDockTooltip(v, I18n.resourceString(host, R.string.scene_move_dock_arrows, label));
+                    } else {
+                        updateDockTooltip(v, I18n.resourceString(host, label.isEmpty()
+                                ? R.string.dock_move_tooltip_empty : R.string.dock_move_tooltip, label));
+                    }
                 } else {
                     updateDockTooltip(v, a.label);
                 }
@@ -2087,7 +2221,7 @@ final class SceneHome {
             }
             // Try opening Play Store or Settings if not installed on this device
             if (!Suggestions.start(host, a.launch)) {
-                host.toast(I18n.s(host, a.label + " is not installed on this TV", a.label + " bu TV'de yüklü değil"));
+                host.toast(I18n.resourceString(host, R.string.message_app_not_installed, a.label));
             }
             return;
         }
@@ -2121,19 +2255,95 @@ final class SceneHome {
                 }
             }
         }
+        Scenes.setAppDockRow(host, targetApp.key, 0);
         host.setOtherApp(targetApp, true);
     }
 
-    private void showAppOnHomeDock(MainActivity.AppEntry targetApp) {
-        if (targetApp == null) return;
+    static int computeDockMaxApps(android.content.Context c, int scalePct, int dockRows, boolean hasOtherApps) {
+        if (c == null) return 10;
+        android.graphics.Point sc = Ui.screen(c);
+        float u = Ui.unit(c);
+        float scale = Math.max(50, Math.min(150, scalePct)) / 100f;
+        int tileSize = Math.max(Math.round(26f * u), Math.round(54f * u * scale));
+        int tileGap = Math.max(Math.round(4f * u), Math.round(10f * u * scale));
+        int padH = Math.max(Math.round(8f * u), Math.round(13f * u * scale));
+        int maxDockInnerW = Math.max(tileSize * 4, sc.x - Math.round(72f * u) - 2 * padH);
+        int maxColsFit = Math.max(4, (maxDockInnerW + tileGap) / (tileSize + tileGap));
+        int cols = Math.min(12, maxColsFit);
+        int rows = Math.max(1, Math.min(3, dockRows));
+        int totalSlots = cols * rows;
+        return hasOtherApps ? Math.max(1, totalSlots - 2) : Math.max(1, totalSlots - 1);
+    }
+
+    private boolean showAppOnHomeDock(MainActivity.AppEntry targetApp) {
+        if (targetApp == null) return false;
+
+        float scale = Scenes.getDockScaleFactor(host);
+        int tileSize = Math.max(dp(26), Math.round(dp(54) * scale));
+        int tileGap = Math.max(dp(4), Math.round(dp(10) * scale));
+        int padH = Math.max(dp(8), Math.round(dp(13) * scale));
+        int maxDockInnerW = Math.max(tileSize * 4, host.screenW - dp(72) - 2 * padH);
+        int maxColsFit = Math.max(4, (maxDockInnerW + tileGap) / (tileSize + tileGap));
+        int cols = Math.min(12, maxColsFit);
+        int dockRows = Scenes.getDockRows(host);
+        int totalSlots = cols * dockRows;
+
+        List<MainActivity.AppEntry> homePool = new ArrayList<>();
+        Set<String> seenPkgs = new HashSet<>();
+        for (MainActivity.AppEntry e : host.apps) {
+            if (MainActivity.SETTINGS_KEY.equals(e.key) || MainActivity.TV_SETTINGS.equals(e.pkg)) {
+                continue;
+            }
+            homePool.add(e);
+            if (e.pkg != null) seenPkgs.add(e.pkg);
+        }
+
+        int otherRemaining = 0;
+        for (MainActivity.AppEntry o : host.otherApps) {
+            if (o == targetApp) continue;
+            if (MainActivity.SETTINGS_KEY.equals(o.key) || MainActivity.TV_SETTINGS.equals(o.pkg)) continue;
+            if (o.pkg == null || !seenPkgs.contains(o.pkg)) {
+                otherRemaining++;
+            }
+        }
+
+        // If targetApp is already in homePool beyond visible slots, check if dock already has max visible apps
+        boolean alreadyInHome = homePool.contains(targetApp);
+        int visibleSlotsIfOther = Math.max(1, totalSlots - 2);
+        int visibleSlotsIfNoOther = Math.max(1, totalSlots - 1);
+        int effectiveCountAfter = alreadyInHome ? homePool.size() : (homePool.size() + 1);
+        boolean willHaveOtherOrOverflow = otherRemaining > 0 || (effectiveCountAfter + 1 > totalSlots);
+        int maxAllowed = willHaveOtherOrOverflow ? visibleSlotsIfOther : visibleSlotsIfNoOther;
+
+        int currentlyVisible = Math.min(homePool.size(), maxAllowed);
+        if (alreadyInHome && homePool.indexOf(targetApp) < currentlyVisible) {
+            return true;
+        }
+        if (currentlyVisible >= maxAllowed) {
+            host.toast(I18n.resourceString(host, R.string.scene_dock_full, maxAllowed));
+            return false;
+        }
+
+        // Normalize any stale overflow beyond maxAllowed to Other Apps so no hidden apps accumulate
+        if (homePool.size() > currentlyVisible) {
+            List<MainActivity.AppEntry> overflowToMove = new ArrayList<>(
+                    homePool.subList(currentlyVisible, homePool.size()));
+            for (MainActivity.AppEntry ov : overflowToMove) {
+                if (ov != targetApp) {
+                    host.setOtherApp(ov, true);
+                }
+            }
+        }
+
         host.setOtherApp(targetApp, false);
         int idx = host.apps.indexOf(targetApp);
-        if (idx >= 0 && idx >= currentMaxSingleRowApps) {
+        if (idx >= 0 && idx >= maxAllowed) {
             host.apps.remove(idx);
-            int insertAt = Math.max(0, Math.min(currentMaxSingleRowApps - 1, host.apps.size()));
+            int insertAt = Math.max(0, Math.min(maxAllowed - 1, host.apps.size()));
             host.apps.add(insertAt, targetApp);
             host.saveOrder();
         }
+        return true;
     }
 
     /**
@@ -2230,7 +2440,7 @@ final class SceneHome {
         Ui.textSize(titleTv, 15.5f);
         titleTv.setTypeface(Ui.font(host, "semibold"));
         titleTv.setTextColor(0xFFF4F4F6);
-        titleTv.setText(I18n.s(host, "Applications", "Uygulamalar"));
+        titleTv.setText(I18n.resourceString(host, R.string.text_applications));
         header.addView(titleTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         // Options (...) circular button on top-right of Applications header
@@ -2255,7 +2465,7 @@ final class SceneHome {
         optBtn.setOnClickListener(v -> {
             List<String> mLabels = new ArrayList<>();
             List<Runnable> mActions = new ArrayList<>();
-            mLabels.add(I18n.s(host, "Reset Layout", "Düzeni Sıfırla"));
+            mLabels.add(I18n.resourceString(host, R.string.text_reset_layout));
             mActions.add(() -> {
                 closeSheetImmediate();
                 host.prefs.edit().remove(MainActivity.PREF_ORDER).remove(MainActivity.PREF_OTHER).apply();
@@ -2263,7 +2473,7 @@ final class SceneHome {
                 rebuildDock();
                 focusDock(0);
             });
-            host.showMenu(v, I18n.s(host, "Applications", "Uygulamalar"), mLabels, mActions, -1);
+            host.showMenu(v, I18n.resourceString(host, R.string.text_applications), mLabels, mActions, -1);
         });
         header.addView(optBtn, new LinearLayout.LayoutParams(optSz, optSz));
         card.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2442,24 +2652,39 @@ final class SceneHome {
     private void showOtherAppItemMenu(MainActivity.AppEntry a, View anchor) {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        labels.add(I18n.s(host, "Open", "Aç"));
+        labels.add(I18n.resourceString(host, R.string.text_open_4f0000));
         actions.add(() -> {
             closeSheetImmediate();
             openDockApp(anchor, a);
         });
 
-        labels.add(I18n.s(host, "Show on Home Screen", "Ana Ekranda Göster"));
+        boolean isOverflowHomeApp = host.apps.contains(a);
+        if (isOverflowHomeApp && !host.isSettings(a)) {
+            labels.add(I18n.resourceString(host, R.string.legacy_error_remove_from_dock_b27d77465c));
+            actions.add(() -> {
+                host.setOtherApp(a, true);
+                rebuildDock();
+                if (sheetLayer != null) {
+                    View ret = sheetReturnFocus;
+                    closeSheetImmediate();
+                    showOtherAppsSheet(ret);
+                }
+            });
+        }
+
+        labels.add(I18n.resourceString(host, R.string.text_show_on_home_screen));
         actions.add(() -> {
-            showAppOnHomeDock(a);
-            rebuildDock();
-            if (sheetLayer != null) {
-                View ret = sheetReturnFocus;
-                closeSheetImmediate();
-                showOtherAppsSheet(ret);
+            if (showAppOnHomeDock(a)) {
+                rebuildDock();
+                if (sheetLayer != null) {
+                    View ret = sheetReturnFocus;
+                    closeSheetImmediate();
+                    showOtherAppsSheet(ret);
+                }
             }
         });
 
-        labels.add(I18n.s(host, "Rename", "Yeniden Adlandır"));
+        labels.add(I18n.resourceString(host, R.string.text_rename_f9a6a6));
         actions.add(() -> host.promptRenameApp(a, () -> {
             rebuildDock();
             if (sheetLayer != null) {
@@ -2469,7 +2694,7 @@ final class SceneHome {
             }
         }));
 
-        labels.add(I18n.s(host, "Change app icon", "Uygulama simgesini değiştir"));
+        labels.add(I18n.resourceString(host, R.string.text_change_app_icon));
         actions.add(() -> host.promptChangeAppIcon(a, () -> {
             invalidateAppLogoCache(a);
             host.loadApps();
@@ -2483,7 +2708,7 @@ final class SceneHome {
         }));
 
         if (!host.isSettings(a)) {
-            labels.add(I18n.s(host, "Hide", "Gizle"));
+            labels.add(I18n.resourceString(host, R.string.text_hide));
             actions.add(() -> {
                 host.setHidden(a, true);
                 rebuildDock();
@@ -2496,14 +2721,14 @@ final class SceneHome {
         }
 
         if (a.pkg != null && !a.key.startsWith("demo_app:") && !MainActivity.INPUTS_KEY.equals(a.key)) {
-            labels.add(I18n.s(host, "App Info", "Uygulama Bilgileri"));
+            labels.add(I18n.resourceString(host, R.string.text_app_info_c575c9));
             actions.add(() -> {
                 closeSheetImmediate();
                 host.startSafe(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + a.pkg)));
             });
             if (!a.system) {
-                labels.add(I18n.s(host, "Uninstall", "Kaldır"));
+                labels.add(I18n.resourceString(host, R.string.text_uninstall_3fd78c));
                 actions.add(() -> {
                     closeSheetImmediate();
                     host.startSafe(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.pkg)));
@@ -2511,23 +2736,37 @@ final class SceneHome {
             }
         }
 
-        int uninstIdx = labels.indexOf(I18n.s(host, "Uninstall", "Kaldır"));
+        int uninstIdx = labels.indexOf(I18n.resourceString(host, R.string.text_uninstall_3fd78c));
         host.showMenu(anchor, a.label, labels, actions, uninstIdx);
     }
 
     private void showDockAppMenu(int index, MainActivity.AppEntry a, View tile) {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        labels.add(I18n.s(host, "Open", "Aç"));
+        labels.add(I18n.resourceString(host, R.string.text_open_4f0000));
         actions.add(() -> openDockApp(tile, a));
 
         int realIdx = host.apps.indexOf(a);
         if (realIdx >= 0) {
-            labels.add(I18n.s(host, "Move", "Taşı"));
+            labels.add(I18n.resourceString(host, R.string.text_move));
             actions.add(() -> startDockMove(index));
         }
 
-        labels.add(I18n.s(host, "Rename", "Yeniden Adlandır"));
+        int dockRows = Scenes.getDockRows(host);
+        if (dockRows > 1 && realIdx >= 0 && !host.otherApps.contains(a)) {
+            int curVisualRow = (index >= 0 && index < dockTileRowOf.size()) ? dockTileRowOf.get(index) : 0;
+            int curBucketRow = (curVisualRow >= 0 && curVisualRow < dockVisualToBucketRow.size())
+                    ? dockVisualToBucketRow.get(curVisualRow)
+                    : Math.min(dockRows - 1, Scenes.getAppDockRow(host, a.key));
+            for (int r = 0; r < dockRows; r++) {
+                if (r == curBucketRow) continue;
+                final int targetRow = r;
+                labels.add(I18n.resourceString(host, R.string.scene_move_to_row, r + 1));
+                actions.add(() -> moveAppToDockRow(a, targetRow, false));
+            }
+        }
+
+        labels.add(I18n.resourceString(host, R.string.text_rename_f9a6a6));
         actions.add(() -> host.promptRenameApp(a, () -> {
             rebuildDock();
             int targetIdx = Math.min(index, Math.max(0, dockTiles.size() - 1));
@@ -2537,7 +2776,7 @@ final class SceneHome {
             }
         }));
 
-        labels.add(I18n.s(host, "Change app icon", "Uygulama simgesini değiştir"));
+        labels.add(I18n.resourceString(host, R.string.text_change_app_icon));
         actions.add(() -> host.promptChangeAppIcon(a, () -> {
             invalidateAppLogoCache(a);
             host.loadApps();
@@ -2550,21 +2789,21 @@ final class SceneHome {
         boolean inOtherApps = host.otherApps.contains(a);
         if (!host.isSettings(a)) {
             if (inOtherApps) {
-                labels.add(I18n.s(host, "Show on Home Screen", "Ana Ekranda Göster"));
+                labels.add(I18n.resourceString(host, R.string.text_show_on_home_screen));
                 actions.add(() -> {
                     showAppOnHomeDock(a);
                     rebuildDock();
                     focusDock(Math.min(index, Math.max(0, dockTiles.size() - 1)));
                 });
             } else {
-                labels.add(I18n.s(host, "Move to Other Apps", "Diğer Uygulamalara Taşı"));
+                labels.add(I18n.resourceString(host, R.string.text_move_to_other_apps));
                 actions.add(() -> {
                     moveVisibleDockAppToOtherApps(a);
                     rebuildDock();
                     focusDock(Math.min(index, Math.max(0, dockTiles.size() - 1)));
                 });
             }
-            labels.add(I18n.s(host, "Hide", "Gizle"));
+            labels.add(I18n.resourceString(host, R.string.text_hide));
             actions.add(() -> {
                 host.setHidden(a, true);
                 rebuildDock();
@@ -2573,25 +2812,86 @@ final class SceneHome {
         }
 
         if (a.pkg != null && !a.key.startsWith("demo_app:") && !MainActivity.INPUTS_KEY.equals(a.key)) {
-            labels.add(I18n.s(host, "App Info", "Uygulama Bilgileri"));
+            labels.add(I18n.resourceString(host, R.string.text_app_info_c575c9));
             actions.add(() -> host.startSafe(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + a.pkg))));
             if (!a.system) {
-                labels.add(I18n.s(host, "Uninstall", "Kaldır"));
+                labels.add(I18n.resourceString(host, R.string.text_uninstall_3fd78c));
                 actions.add(() -> host.startSafe(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.pkg))));
             }
         }
 
-        labels.add(I18n.s(host, "Reset Layout", "Düzeni Sıfırla"));
+        labels.add(I18n.resourceString(host, R.string.text_reset_layout));
         actions.add(() -> {
             host.prefs.edit().remove(MainActivity.PREF_ORDER).remove(MainActivity.PREF_OTHER).apply();
+            Scenes.clearAllAppDockRows(host);
             host.loadApps();
             rebuildDock();
             focusDock(0);
         });
 
-        int uninstIdx = labels.indexOf(I18n.s(host, "Uninstall", "Kaldır"));
+        int uninstIdx = labels.indexOf(I18n.resourceString(host, R.string.text_uninstall_3fd78c));
         host.showMenu(tile, a.label, labels, actions, uninstIdx);
+    }
+
+    private int findDockEntryIndex(MainActivity.AppEntry a) {
+        if (a == null) return -1;
+        for (int i = 0; i < dockEntries.size(); i++) {
+            MainActivity.AppEntry e = dockEntries.get(i);
+            if (e == a || (a.key != null && a.key.equals(e.key))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void moveAppToDockRow(MainActivity.AppEntry a, int targetBucketRow, boolean keepMoveMode) {
+        if (a == null || a.key == null) return;
+        int dockRows = Scenes.getDockRows(host);
+        if (dockRows <= 1) return;
+        int target = Math.max(0, Math.min(dockRows - 1, targetBucketRow));
+        int cols = Math.max(1, currentDockCols);
+
+        int oldIdx = findDockEntryIndex(a);
+        int oldVisualRow = (oldIdx >= 0 && oldIdx < dockTileRowOf.size()) ? dockTileRowOf.get(oldIdx) : 0;
+        int oldBucketRow = (oldVisualRow >= 0 && oldVisualRow < dockVisualToBucketRow.size())
+                ? dockVisualToBucketRow.get(oldVisualRow)
+                : Math.min(dockRows - 1, Scenes.getAppDockRow(host, a.key));
+        if (oldBucketRow == target) return;
+
+        // If target row is already at full capacity (cols apps), swap its last non-special app into oldBucketRow.
+        int targetVisualRow = dockVisualToBucketRow.indexOf(target);
+        if (targetVisualRow >= 0 && targetVisualRow < dockRowTileIndices.size()) {
+            List<Integer> targetTiles = dockRowTileIndices.get(targetVisualRow);
+            int targetAppCount = 0;
+            MainActivity.AppEntry lastAppInTarget = null;
+            for (int ti : targetTiles) {
+                if (ti >= 0 && ti < dockEntries.size()) {
+                    MainActivity.AppEntry te = dockEntries.get(ti);
+                    if (!GEAR_KEY.equals(te.key) && !MORE_KEY.equals(te.key)) {
+                        targetAppCount++;
+                        lastAppInTarget = te;
+                    }
+                }
+            }
+            if (targetAppCount >= cols && lastAppInTarget != null && lastAppInTarget != a) {
+                Scenes.setAppDockRow(host, lastAppInTarget.key, oldBucketRow);
+            }
+        }
+
+        Scenes.setAppDockRow(host, a.key, target);
+        rebuildDock();
+        int newIdx = findDockEntryIndex(a);
+        if (newIdx < 0) newIdx = Math.max(0, Math.min(focusedDockIdx, dockTiles.size() - 1));
+        if (keepMoveMode) {
+            moveDockIdx = newIdx;
+            focusDock(newIdx);
+            if (newIdx >= 0 && newIdx < dockTiles.size()) {
+                startDockWiggle(dockTiles.get(newIdx));
+            }
+        } else {
+            focusDock(newIdx);
+        }
     }
 
     private void startDockMove(int index) {
@@ -2608,17 +2908,113 @@ final class SceneHome {
         if (moveDockIdx < 0 || moveDockIdx >= dockEntries.size()) return;
         MainActivity.AppEntry cur = dockEntries.get(moveDockIdx);
         int fromReal = host.apps.indexOf(cur);
+        if (fromReal < 0) return;
+
+        // When multiple dock rows exist, swap with the visual left/right neighbor on the same row
+        // so moving an icon left/right always shifts it visibly by 1 slot in its row.
+        int visualRow = (moveDockIdx < dockTileRowOf.size()) ? dockTileRowOf.get(moveDockIdx) : 0;
+        if (visualRow >= 0 && visualRow < dockRowTileIndices.size() && Math.abs(delta) == 1) {
+            List<Integer> rowIndices = dockRowTileIndices.get(visualRow);
+            int posInRow = rowIndices.indexOf(moveDockIdx);
+            int neighborPos = posInRow + delta;
+            if (posInRow >= 0 && neighborPos >= 0 && neighborPos < rowIndices.size()) {
+                int neighborDockIdx = rowIndices.get(neighborPos);
+                if (neighborDockIdx >= 0 && neighborDockIdx < dockEntries.size()) {
+                    MainActivity.AppEntry neighbor = dockEntries.get(neighborDockIdx);
+                    if (!GEAR_KEY.equals(neighbor.key) && !MORE_KEY.equals(neighbor.key)) {
+                        int toReal = host.apps.indexOf(neighbor);
+                        if (toReal >= 0) {
+                            host.apps.set(fromReal, neighbor);
+                            host.apps.set(toReal, cur);
+                            host.saveOrder();
+                            rebuildDock();
+                            int newIdx = findDockEntryIndex(cur);
+                            if (newIdx >= 0) moveDockIdx = newIdx;
+                            focusDock(moveDockIdx);
+                            if (moveDockIdx >= 0 && moveDockIdx < dockTiles.size()) {
+                                startDockWiggle(dockTiles.get(moveDockIdx));
+                            }
+                            return;
+                        }
+                    }
+                }
+            }
+            return;
+        }
+
         int toReal = fromReal + delta;
-        if (fromReal < 0 || toReal < 0 || toReal >= host.apps.size()) return;
+        if (toReal < 0 || toReal >= host.apps.size()) return;
         host.apps.remove(fromReal);
         host.apps.add(toReal, cur);
         host.saveOrder();
-        moveDockIdx += delta;
         rebuildDock();
+        int newIdx = findDockEntryIndex(cur);
+        if (newIdx >= 0) moveDockIdx = newIdx;
         focusDock(moveDockIdx);
         if (moveDockIdx >= 0 && moveDockIdx < dockTiles.size()) {
             startDockWiggle(dockTiles.get(moveDockIdx));
         }
+    }
+
+    private void moveDockVertical(int dir) {
+        if (moveDockIdx < 0 || moveDockIdx >= dockEntries.size()) return;
+        int dockRows = Scenes.getDockRows(host);
+        if (dockRows <= 1) return;
+        MainActivity.AppEntry cur = dockEntries.get(moveDockIdx);
+        if (GEAR_KEY.equals(cur.key) || MORE_KEY.equals(cur.key)) return;
+        int visualRow = (moveDockIdx < dockTileRowOf.size()) ? dockTileRowOf.get(moveDockIdx) : 0;
+        int curBucketRow = (visualRow >= 0 && visualRow < dockVisualToBucketRow.size())
+                ? dockVisualToBucketRow.get(visualRow)
+                : Math.min(dockRows - 1, Scenes.getAppDockRow(host, cur.key));
+        int targetBucket = curBucketRow + dir;
+        if (targetBucket < 0 || targetBucket >= dockRows) return;
+        moveAppToDockRow(cur, targetBucket, true);
+    }
+
+    private float getTileCenterXInDock(View tile) {
+        if (tile == null) return 0f;
+        View parent = (tile.getParent() instanceof View) ? (View) tile.getParent() : null;
+        int rowLeft = parent != null ? parent.getLeft() : 0;
+        return rowLeft + tile.getLeft() + tile.getWidth() / 2f;
+    }
+
+    /**
+     * Finds the dock tile index in {@code targetVisualRow} visually closest horizontally to {@code fromIdx}.
+     * Fixes diagonal jumps when rows are centered with different icon counts.
+     */
+    private int findNearestDockTileInRow(int targetVisualRow, int fromIdx) {
+        if (targetVisualRow < 0 || targetVisualRow >= dockRowTileIndices.size()) return -1;
+        List<Integer> targetIndices = dockRowTileIndices.get(targetVisualRow);
+        if (targetIndices.isEmpty()) return -1;
+        if (fromIdx < 0 || fromIdx >= dockTiles.size()) return targetIndices.get(0);
+
+        View fromTile = dockTiles.get(fromIdx);
+        if (fromTile.getWidth() > 0 && dockTiles.get(targetIndices.get(0)).getWidth() > 0) {
+            float fromCx = getTileCenterXInDock(fromTile);
+            int bestIdx = targetIndices.get(0);
+            float bestDist = Float.MAX_VALUE;
+            for (int candIdx : targetIndices) {
+                if (candIdx < 0 || candIdx >= dockTiles.size()) continue;
+                float dist = Math.abs(getTileCenterXInDock(dockTiles.get(candIdx)) - fromCx);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestIdx = candIdx;
+                }
+            }
+            return bestIdx;
+        }
+        int fromRow = fromIdx < dockTileRowOf.size() ? dockTileRowOf.get(fromIdx) : 0;
+        List<Integer> fromIndices = (fromRow >= 0 && fromRow < dockRowTileIndices.size())
+                ? dockRowTileIndices.get(fromRow) : null;
+        if (fromIndices != null && fromIndices.size() > 1) {
+            int pos = fromIndices.indexOf(fromIdx);
+            if (pos >= 0) {
+                float frac = pos / (float) (fromIndices.size() - 1);
+                int tPos = Math.round(frac * (targetIndices.size() - 1));
+                return targetIndices.get(Math.max(0, Math.min(tPos, targetIndices.size() - 1)));
+            }
+        }
+        return targetIndices.get(0);
     }
 
     private void endDockMove() {
@@ -2672,6 +3068,7 @@ final class SceneHome {
         if (alreadyFocused && moveDockIdx < 0 && clamped < dockEntries.size()) {
             host.prefs.edit().putInt("last_dock_idx", clamped).apply();
             MainActivity.AppEntry entry = dockEntries.get(clamped);
+            updateDockTooltip(tile, entry.label);
             String pkg = entry.pkg;
             boolean isGear = GEAR_KEY.equals(entry.key);
             boolean isMore = MORE_KEY.equals(entry.key);
@@ -2973,9 +3370,8 @@ final class SceneHome {
         List<View> rows = new ArrayList<>();
         View btnHomeSettings = makeGearOptionRow(
                 "sliders",
-                I18n.s(host, "Home settings", "Ana ekran ayarları"),
-                I18n.s(host, "Language, weather, scenes, apps and people",
-                        "Dil, hava durumu, sahneler, uygulamalar ve kişiler"),
+                I18n.resourceString(host, R.string.text_home_settings_2f49b8),
+                I18n.resourceString(host, R.string.text_language_weather_scenes_apps_and_people),
                 () -> {
                     closeSheetImmediate();
                     host.returningFromSettings = true;
@@ -2986,9 +3382,8 @@ final class SceneHome {
 
         View btnTvSettings = makeGearOptionRow(
                 "gear",
-                I18n.s(host, "TV settings", "TV ayarları"),
-                I18n.s(host, "Wi-Fi, picture, sound and the rest of the TV",
-                        "Wi-Fi, görüntü, ses ve diğer TV ayarları"),
+                I18n.resourceString(host, R.string.text_tv_settings_95b137),
+                I18n.resourceString(host, R.string.text_wi_fi_picture_sound_and_the_rest_of_the),
                 () -> {
                     closeSheetImmediate();
                     host.startSafe(new Intent(Settings.ACTION_SETTINGS));
@@ -3002,11 +3397,11 @@ final class SceneHome {
         if (CustomMedia.isRedditWallpaperActiveOnCurrentLook(host)) {
             View btnNextWall = makeGearOptionRow(
                     "refresh",
-                    I18n.s(host, "Next wallpaper", "Sonraki duvar kağıdı"),
-                    I18n.s(host, "Skip to the next Reddit wallpaper", "Sonraki Reddit duvar kağıdına geç"),
+                    I18n.resourceString(host, R.string.text_next_wallpaper_b7a1c2),
+                    I18n.resourceString(host, R.string.text_skip_to_the_next_reddit_wallpaper),
                     () -> {
                         closeSheet();
-                        host.toast(I18n.s(host, "Loading next Reddit wallpaper…", "Sonraki Reddit duvar kağıdı yükleniyor…"));
+                        host.toast(I18n.resourceString(host, R.string.text_loading_next_reddit_wallpaper));
                         CustomMedia.skipToNextRedditWallpaperOnCurrentLook(host, () -> {
                             if (Scenes.isScenesLook(host)) {
                                 sceneView.syncSettings();
@@ -3145,7 +3540,7 @@ final class SceneHome {
         Ui.textSize(hTitle, 17f);
         hTitle.setTypeface(Ui.font(host, "semibold"));
         hTitle.setTextColor(0xFFF4F4F6);
-        hTitle.setText(I18n.s(host, "Sleep timer", "Uyku zamanlayıcısı"));
+        hTitle.setText(I18n.resourceString(host, R.string.text_sleep_timer_e034d8));
         card.addView(hTitle);
 
         TextView hSub = new TextView(host);
@@ -3154,8 +3549,8 @@ final class SceneHome {
         hSub.setTextColor(0xB3F4F4F6);
         int curLeft = SleepReceiver.timerLeft(host);
         hSub.setText(curLeft > 0
-                ? I18n.s(host, "Off in " + curLeft + " min", curLeft + " dk içinde kapanacak")
-                : I18n.s(host, "Turn the TV off after", "TV'yi şu süreden sonra kapat:"));
+                ? I18n.resourceString(host, R.string.message_sleep_off_in_minutes, curLeft)
+                : I18n.resourceString(host, R.string.text_turn_the_tv_off_after));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.topMargin = dp(2);
@@ -3176,8 +3571,8 @@ final class SceneHome {
             pill.setFocusable(true);
             pill.setClickable(true);
             pill.setText(m == 0
-                    ? I18n.s(host, "Off", "Kapalı")
-                    : m + I18n.s(host, " min", " dk"));
+                    ? I18n.resourceString(host, R.string.status_off)
+                    : m + I18n.resourceString(host, R.string.text_min_0240eb));
             GradientDrawable pbg = new GradientDrawable();
             pbg.setCornerRadius(dp(11));
             pbg.setColor(0x18FFFFFF);
@@ -3212,15 +3607,15 @@ final class SceneHome {
         qrlp.topMargin = dp(12);
         card.addView(quickRow, qrlp);
 
-        View ccShortcut = makeQuickChip(I18n.s(host, "Control Center", "Denetim Merkezi"), () -> {
+        View ccShortcut = makeQuickChip(I18n.resourceString(host, R.string.text_control_center), () -> {
             closeSheet();
             host.showControlCenter();
         });
-        View searchShortcut = makeQuickChip(I18n.s(host, "Search", "Ara"), () -> {
+        View searchShortcut = makeQuickChip(I18n.resourceString(host, R.string.text_search_946f53), () -> {
             closeSheet();
             host.showSearch(null);
         });
-        View weatherShortcut = makeQuickChip(I18n.s(host, "Weather Forecast", "Hava Durumu"), () -> {
+        View weatherShortcut = makeQuickChip(I18n.resourceString(host, R.string.text_weather_forecast_1f637b), () -> {
             closeSheet();
             host.showWeather();
         });
@@ -3332,7 +3727,6 @@ final class SceneHome {
         }
 
         if (moveDockIdx >= 0) {
-            int cols = Math.max(1, currentDockCols);
             switch (k) {
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     if (down) moveDockBy(-1);
@@ -3341,10 +3735,10 @@ final class SceneHome {
                     if (down) moveDockBy(1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    if (down) moveDockBy(-cols);
+                    if (down) moveDockVertical(-1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    if (down) moveDockBy(cols);
+                    if (down) moveDockVertical(1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
@@ -3424,8 +3818,10 @@ final class SceneHome {
             if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
                 if (down) {
                     if (isDashboardShowing() && !dashboardCards.isEmpty()) {
-                        dashboardCards.get(dashboardCards.size() - 1).requestFocus();
+                        focusRememberedDashboardCard();
                     } else if (shelfBox.getVisibility() == View.VISIBLE && !shelfCards.isEmpty()) {
+                        cwSourceDockIdx = -1;
+                        cwSourceDockRow = -1;
                         shelfCards.get(shelfCards.size() - 1).requestFocus();
                     } else {
                         focusDock(focusedDockIdx);
@@ -3471,6 +3867,25 @@ final class SceneHome {
             }
         }
 
+        // WatchPopup top-row UP: if entered from a lower dock row (Row 2 / Row 3), climb to the dock row above!
+        if (k == KeyEvent.KEYCODE_DPAD_UP && cwSourceDockRow > 0) {
+            for (WatchPopup p : watchPopups) {
+                if (p.isTopRowFocus(f)) {
+                    if (down) {
+                        int aboveIdx = findNearestDockTileInRow(cwSourceDockRow - 1, cwSourceDockIdx);
+                        cwSourceDockRow = -1;
+                        cwSourceDockIdx = -1;
+                        if (aboveIdx >= 0) {
+                            focusDock(aboveIdx);
+                        } else {
+                            moonBtn.requestFocus();
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
+
         // Keep Watching Shelf navigation
         int sIdx = shelfCards.indexOf(f);
         if (sIdx >= 0) {
@@ -3483,11 +3898,32 @@ final class SceneHome {
                 return true;
             }
             if (k == KeyEvent.KEYCODE_DPAD_UP) {
-                if (down) moonBtn.requestFocus();
+                if (down) {
+                    if (cwSourceDockRow > 0) {
+                        int aboveIdx = findNearestDockTileInRow(cwSourceDockRow - 1, cwSourceDockIdx);
+                        cwSourceDockRow = -1;
+                        cwSourceDockIdx = -1;
+                        if (aboveIdx >= 0) {
+                            focusDock(aboveIdx);
+                        } else {
+                            moonBtn.requestFocus();
+                        }
+                    } else {
+                        cwSourceDockRow = -1;
+                        cwSourceDockIdx = -1;
+                        moonBtn.requestFocus();
+                    }
+                }
                 return true;
             }
             if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (down) focusDock(focusedDockIdx);
+                if (down) {
+                    int retIdx = (cwSourceDockIdx >= 0 && cwSourceDockIdx < dockTiles.size())
+                            ? cwSourceDockIdx : focusedDockIdx;
+                    cwSourceDockRow = -1;
+                    cwSourceDockIdx = -1;
+                    focusDock(retIdx);
+                }
                 return true;
             }
         }
@@ -3496,7 +3932,7 @@ final class SceneHome {
         int dIdx = dockTiles.indexOf(f);
         if (dIdx >= 0) {
             int n = dockTiles.size();
-            int cols = Math.max(1, currentDockCols);
+            int curRow = dIdx < dockTileRowOf.size() ? dockTileRowOf.get(dIdx) : 0;
             if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
                 if (down && n > 1) focusDock((dIdx - 1 + n) % n);
                 return true;
@@ -3510,12 +3946,18 @@ final class SceneHome {
                     flushPendingDockFocusSync();
                     if (focusWatchPopupRow(f)) {
                         // Moved into the continue-watching popup above the tile.
-                    } else if (dIdx >= cols) {
-                        focusDock(dIdx - cols);
-                    } else if (isDashboardShowing() && !dashboardCards.isEmpty()) {
-                        dashboardCards.get(Math.min(dashboardCards.size() - 1, Math.max(0, (dIdx * dashboardCards.size()) / Math.max(1, n)))).requestFocus();
-                    } else if (shelfBox.getVisibility() == View.VISIBLE && !shelfCards.isEmpty()) {
+                        cwSourceDockIdx = dIdx;
+                        cwSourceDockRow = curRow;
+                    } else if (shelfBox.getVisibility() == View.VISIBLE && !shelfCards.isEmpty() && !shelfHiding) {
+                        // Option B: 1st UP enters this app's Continue Watching; 2nd UP from CW climbs to row above (or Top Bar on Row 1).
+                        cwSourceDockIdx = dIdx;
+                        cwSourceDockRow = curRow;
                         shelfCards.get(0).requestFocus();
+                    } else if (curRow > 0) {
+                        int aboveIdx = findNearestDockTileInRow(curRow - 1, dIdx);
+                        if (aboveIdx >= 0) focusDock(aboveIdx);
+                    } else if (isDashboardShowing() && !dashboardCards.isEmpty()) {
+                        focusRememberedDashboardCard();
                     } else {
                         moonBtn.requestFocus();
                     }
@@ -3523,12 +3965,9 @@ final class SceneHome {
                 return true;
             }
             if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (down) {
-                    int curRow = dIdx / cols;
-                    int totalRows = (n + cols - 1) / cols;
-                    if (curRow + 1 < totalRows) {
-                        focusDock(Math.min(dIdx + cols, n - 1));
-                    }
+                if (down && curRow + 1 < dockRowTileIndices.size()) {
+                    int downIdx = findNearestDockTileInRow(curRow + 1, dIdx);
+                    if (downIdx >= 0) focusDock(downIdx);
                 }
                 return true;
             }

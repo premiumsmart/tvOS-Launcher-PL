@@ -1,7 +1,7 @@
-# tvOS Launcher (`v2.2.5`)
+# tvOS Launcher (`v2.3.0`)
 
 > 🇬🇧 **For English documentation and setup guide:** **[README.md (English)](README.md)**  
-> 📦 **En Son APK İndir (`v2.2.5`):** **[GitHub Releases](https://github.com/techgenius1/tvOS-Launcher/releases/latest)**
+> 📦 **En Son APK İndir (`v2.3.0`):** **[GitHub Releases](https://github.com/techgenius1/tvOS-Launcher/releases/latest)**
 
 ![tvOS Launcher Afiş](screenshots_tr/Header_TR.jpg)
 
@@ -87,8 +87,8 @@ Android TV ve Google TV cihazlar için hiçbir üçüncü parti çalışma zaman
   - **Güvenli Mod (Varsayılan & Önerilen)**: İzinleri tek seferde verip ağ ADB portunu hemen kapatır.
   - **Kalıcı ADB Modu**: Çalışma zamanında debloat, Son Uygulamalar yönetimi ve sessiz otomatik güncellemeler için portu açık tutar.
 
-- **17 Dil Desteği (İbranice ve Arapça İçin Tam Sağdan Sola Arayüz Desteği)**
-  - **Türkçe, İngilizce, Azerbaycan dili (Azərbaycan dili), İsveççe, Korece (한국어), İbranice (עברית), Almanca, Fransızca, İspanyolca, İtalyanca, Rusça, Portekizce, Brezilya Portekizcesi (Português do Brasil), Arapça, Hintçe, Japonca ve Çince** dillerinde tam yerelleştirilmiş arayüz.
+- **Dil Desteği (İbranice ve Arapça İçin Tam Sağdan Sola Arayüz Desteği)**
+  - **Türkçe, İngilizce, Azerbaycan dili (Azərbaycan dili), İsveççe, Korece (한국어), İbranice (עברית), Almanca, Fransızca, İspanyolca, İtalyanca, Rusça, Lehçe, Portekizce, Brezilya Portekizcesi (Português do Brasil), Arapça, Hintçe, Japonca, Çince ve Vietnamca (Tiếng Việt)** dillerinde yerelleştirilmiş arayüz.
 
 - **Çoklu Kullanıcı Profilleri & Canlı Hava Durumu**
   - 3'e kadar bağımsız kullanıcı profili ve API anahtarı gerektirmeyen 5 günlük hava durumu tahmini.

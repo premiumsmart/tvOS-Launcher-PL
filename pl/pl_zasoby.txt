@@ -1,0 +1,109 @@
+# Polskie teksty nadpisywane po NAZWIE zasobu (res/values-pl/strings.xml), od wersji 2.3.0.
+# Format: nazwa_zasobu|tekst   (nowa linia jako \n; znaczniki %1$s takie same jak w angielskim zasobie).
+# Liczba mnoga: nazwa#one|…, nazwa#few|…, nazwa#many|…, nazwa#other|…
+# Ważność: ten plik > nasze tłumaczenia po angielskim brzmieniu (en.txt, pl_*.txt) > tłumaczenie autora.
+# Słowa oznaczone „Apple” pochodzą z polskiego tvOS 27 (odniesienia-tvos27/napisy-27.2, tylko lokalnie).
+
+# --- język na liście języków
+language_option_description|Używaj tvOS Launchera po polsku
+
+# --- pogoda: opisy jak w aplikacji Pogoda (Apple)
+weather_condition_sunny|Słonecznie
+weather_condition_clear|Bez chmur
+weather_condition_mostly_sunny|Głównie słońce
+weather_condition_mostly_clear|Głównie bez chmur
+weather_condition_partly_cloudy|Trochę chmur
+weather_condition_cloudy|Pochmurnie
+weather_condition_foggy|Mgła
+weather_condition_drizzle|Mżawka
+weather_condition_rain|Deszcz
+weather_condition_heavy_rain|Ulewa
+weather_condition_sleet|Deszcz ze śniegiem
+weather_condition_snow|Śnieg
+weather_condition_thunderstorms|Burza
+
+# --- tapety z internetu: w modzie zdjęcia pochodzą z tematów (auta, miasta, krajobrazy), a nie z Reddita,
+#     więc zmieniamy też brzmienie angielskie (polskie bierze się z pl_dodatkowe.txt po nowym angielskim)
+en:text_reddit_wallpapers|Wallpapers from the internet
+en:text_auto_changing_1080p_4k_wallpapers_from_y|Auto-changing wallpapers: sports cars, cyberpunk cities, landscapes or cities
+en:text_reddit_wallpaper_options|WALLPAPER OPTIONS
+en:text_fetching_next_reddit_wallpaper|Fetching the next wallpaper…
+en:text_reddit_wallpaper_updated|Wallpaper updated.
+en:text_skip_to_the_next_reddit_wallpaper|Skip to the next wallpaper
+en:text_loading_next_reddit_wallpaper|Loading the next wallpaper…
+
+# --- kapsuła pamięci w Centrum sterowania: stan w czasie czyszczenia w 1. osobie, jak komunikaty Apple
+#     (wynik czyszczenia w kapsule skraca ModPlCentrum.stanPoCzyszczeniu; pełny tekst autora idzie do dymka)
+widget_cleanup_cleaning|Porządkuję…
+
+# --- słowa Apple z tvOS 27 tam, gdzie Apple ma ten sam napis (odniesienia-tvos27/slowa.py)
+text_back|Wróć
+text_retry|Ponów
+adb_wifi_btn_try_again|Ponów
+text_reset_043c3c|WYZERUJ
+text_reset_a1f27d|Wyzeruj
+text_save|Zachowaj
+text_sign_out|Wyloguj się
+text_date_time|Data i czas
+text_today|Dzisiaj
+text_developer|Deweloper
+text_actions|CZYNNOŚCI
+text_purple|Purpurowy
+text_storage|Miejsce na dysku
+text_suggestions|Sugestie
+text_fast_forward|Przewiń do przodu
+text_rewind|Przewiń do tyłu
+text_how_to_watch|JAK OGLĄDAĆ
+text_clear_aeec76|Wymaż
+presentation_web_connecting_72021eb7|Łączę się…
+presentation_web_waiting_612ffc5c|Czekam…
+presentation_web_saving_23e39291|Zapisuję…
+cinema_loading|Wczytuję filmy…
+
+# --- „Położenie” jak w Pogodzie Apple (teksty o uprawnieniu Androida „Lokalizacja” zostają po androidowemu)
+message_location_set|Ustawiono położenie: %1$s.
+text_location_873ca7|POŁOŻENIE
+text_location_eeea97|Położenie
+text_use_my_location|Użyj mojego położenia
+text_weather_and_location|Pogoda i położenie
+text_my_location|Moje położenie
+text_use_automatic_location|Ustalaj położenie automatycznie
+
+# --- nowe teksty 2.3.0: nasze nazwy („dok”, „Inne aplikacje”, rzędy), bez „kliknij” na telewizorze
+scene_dock_full|Dok jest pełny (najwyżej %1$d aplikacji przy tym rozmiarze). Usuń aplikację albo zmień rozmiar doku.
+scene_move_dock_arrows|Przesuń %1$s  ·  strzałki, OK kończy
+scene_move_to_row|Przenieś do rzędu %1$d
+settings_dock_larger_sub|Większy dok — nadmiarowe aplikacje trafią do „Inne aplikacje”
+settings_dock_max_apps|Najwyżej %1$d aplikacji w doku
+settings_dock_size_set_max|Rozmiar doku: %1$d%% (najwyżej %2$d aplikacji).
+message_app_moved_to_other_apps|Przeniesiono %1$s do „Inne aplikacje”
+search_hint_click_to_type|Naciśnij OK, aby pisać: aplikacje, filmy, YouTube…
+search_no_searchable_apps_tv|Na tym telewizorze nie ma aplikacji z wyszukiwaniem.
+update_adb_failed_title|Automatyczna aktualizacja przez ADB nie powiodła się — v%1$s
+update_adb_fail_generic|Automatyczna instalacja przez ADB nie powiodła się (%1$s).
+
+# --- teksty, których autor nie przetłumaczył
+cyt_summary_not_done|Niezrobione (wyłączone: %1$s/%2$s)
+dock_move_tooltip_empty|Przenieś   ·  w lewo/w prawo, OK kończy
+profile_switch_to_empty|Przełącz na
+
+# --- kreator i tryby ADB: tytuły, które mieszczą się w jednym wierszu
+text_step_1_set_tvos_launcher_as_default_via|Krok 1: Ustaw jako domyślny ekran główny (ADB)
+text_step_2_disable_system_launchers_google_t|Krok 2: Wyłącz systemowe launchery
+text_step_3_fix_home_button_via_accessibility|Krok 3: Napraw przycisk Home
+text_step_4_open_android_system_home_settings|Krok 4: Otwórz ustawienia ekranu głównego TV
+setup_adb_mode_wifi_title|Tryb: ADB Wi-Fi (Android 11+)
+setup_adb_mode_wifi_desc|Parowanie 6-cyfrowym kodem; działa, gdy port 5555 jest wyłączony (Android 14)
+settings_adb_mode_wifi_opt|Tryb ADB Wi-Fi — parowanie debugowania bezprzewodowego (Android 11+)
+settings_pair_adb_wifi_title|Sparuj ADB Wi-Fi (debugowanie bezprzewodowe)…
+text_secure_mode_needs_one_time_pair_to_grant|Tryb bezpieczny: sparuj raz, aby nadać uprawnienia
+setup_adb_keep_steps|1. Otwórz Ustawienia TV → System → Informacje i kliknij 7 razy w „Kompilacja”, aby odblokować Opcje programisty.\n2. Otwórz Ustawienia → System → Opcje programisty i włącz debugowanie USB / sieciowe.\n3. Wróć tutaj i wybierz „Nadaj uprawnienia teraz” (ADB zostaje włączone).
+
+# --- ujednolicenie słów w pozostałych tekstach autora (głównie ADB Wi-Fi z 2.3.0)
+zamien:ADB WiFi|ADB Wi-Fi
+zamien:Auto-parowanie|Automatyczne parowanie
+zamien:auto-parowania|automatycznego parowania
+zamien:auto-parowanie|automatyczne parowanie
+zamien:przyznawanie|nadawanie
+zamien:przyznane|nadane
+zamien:Przyznaj|Nadaj

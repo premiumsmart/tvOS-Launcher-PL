@@ -1,6 +1,6 @@
 0541|Filmy i TV
 0542|Wycisz / Włącz dźwięk (164)
-0543|Moja lokalizacja
+0543|Moje położenie
 0544|NOCNE SCENY
 0545|ZEGAR NOCNYCH SCEN
 0546|Nazwa

@@ -26,26 +26,18 @@ def zmiana(plik, opis, stary, nowy, ile=1):
 
 # ---------------------------------------------------------------- I18n.java: język polski
 
-# Od 2.2.5 oryginał ma własny język polski (LANG_PL, initPolish z ok. 500 wpisami, locale pl-PL). Zostawiamy go
-# jako podkład i nakładamy na wierzch nasz pełny słownik (I18nPl): nasze tłumaczenia wygrywają, a napisy, których
-# nie mamy, biorą się z oryginału zamiast zostać po angielsku.
-zmiana("I18n.java", "Polski na liście języków: bez wpisu oryginału w środku listy",
-       '        {LANG_PL, "Polski", "Użyj tvOS Launcher w języku polskim"},\n',
-       '')
+# Od 2.3.0 oryginał trzyma teksty w zasobach Androida (res/values-*/strings.xml) i woła je przez
+# I18n.resourceString(c, R.string.x). Polskie zasoby autora nadpisuje pl/zasoby.py (nasze tłumaczenia po
+# angielskim brzmieniu i pl_zasoby.txt po nazwie zasobu). Własny kod moda (pl/java i wstawki w tym pliku) dalej
+# woła I18n.t(c, "English") z kluczem angielskim: tę metodę i resztę dawnego API dokładamy tutaj, a polskie
+# teksty bierze ona ze słownika I18nPl (pl/generuj.py).
+zmiana("I18n.java", "Polski drugi na liście języków",
+       '        LANG_EN, LANG_TR,\n'
+       '        LANG_AZ, LANG_DE, LANG_ES, LANG_FR, LANG_IT, LANG_PL, LANG_PT_BR, LANG_PT,\n',
+       '        LANG_EN, LANG_PL, LANG_TR,\n'
+       '        LANG_AZ, LANG_DE, LANG_ES, LANG_FR, LANG_IT, LANG_PT_BR, LANG_PT,\n')
 
-zmiana("I18n.java", "Polski na liście języków",
-       '        {LANG_EN, "English", "Use tvOS Launcher in English"},\n',
-       '        {LANG_EN, "English", "Use tvOS Launcher in English"},\n'
-       '        {LANG_PL, "Polski", "Używaj tvOS Launchera po polsku"},\n')
-
-# słowniki kończy hebrajski (I18nHe.init), polski oryginału (initPolish) jest już wtedy wczytany
-zmiana("I18n.java", "wczytanie polskiej mapy",
-       '        I18nHe.init(LANG_MAPS.get(LANG_HE));\n',
-       '        I18nHe.init(LANG_MAPS.get(LANG_HE));\n'
-       '\n'
-       '        I18nPl.fill(LANG_MAPS.get(LANG_PL));   // Mod PL: nasz słownik na wierzch polskiego z oryginału\n')
-
-zmiana("I18n.java", "isPl, langCode, cached",
+zmiana("I18n.java", "isPl, langCode, t, s, cached: API dla kodu moda",
        '    public static boolean isTr(Context c) {\n'
        '        return LANG_TR.equals(getLang(c));\n'
        '    }\n',
@@ -62,21 +54,80 @@ zmiana("I18n.java", "isPl, langCode, cached",
        '        return cachedLang != null ? cachedLang : LANG_EN;\n'
        '    }\n'
        '\n'
-       '    /** Tłumaczy pojedynczy tekst bez kontekstu, w ostatnio wczytanym języku. */\n'
+       '    /** Mod PL: tekst własnego kodu moda (klucz angielski) w języku launchera. */\n'
+       '    public static String t(Context c, String en) {\n'
+       '        if (en == null) return "";\n'
+       '        return LANG_PL.equals(getLang(c)) ? I18nPl.tekst(en) : en;\n'
+       '    }\n'
+       '\n'
+       '    /** Mod PL: jak t(), z osobnym tekstem tureckim (dawne API oryginału, używane we wstawkach moda). */\n'
+       '    public static String s(Context c, String en, String tr) {\n'
+       '        if (en == null) return "";\n'
+       '        String lang = getLang(c);\n'
+       '        if (LANG_TR.equals(lang)) return tr != null ? tr : en;\n'
+       '        return LANG_PL.equals(lang) ? I18nPl.tekst(en) : en;\n'
+       '    }\n'
+       '\n'
+       '    public static String s(Context c, String en, String tr, Object... args) {\n'
+       '        String localized = s(c, en, tr);\n'
+       '        if (args == null || args.length == 0) return localized;\n'
+       '        return String.format(locale(c), localized, args);\n'
+       '    }\n'
+       '\n'
+       '    /** Tłumaczy pojedynczy tekst moda bez kontekstu, w ostatnio wczytanym języku. */\n'
        '    public static String cached(String en) {\n'
        '        if (en == null) return "";\n'
-       '        String lang = cachedLang;\n'
-       '        if (lang == null || LANG_EN.equals(lang) || LANG_TR.equals(lang)) return en;\n'
-       '        return translateOther(lang, en);\n'
+       '        return LANG_PL.equals(cachedLang) ? I18nPl.tekst(en) : en;\n'
        '    }\n')
 
-zmiana("I18n.java", "napisy sklejane w locie po polsku",
-       '        // Dynamic pattern translations\n',
-       '        if (LANG_PL.equals(lang)) {\n'
-       '            String dyn = I18nPl.dynamic(en);\n'
-       '            if (dyn != null) return dyn;\n'
+# Od 2.3.0 oryginał nie ma już pomocniczych metod tr(en, tr) w ustawieniach i kreatorze (teksty są w zasobach).
+# Wstawki moda dalej podają teksty po angielsku, więc dokładamy te metody z powrotem; idą przez I18n.s
+# (polski ze słownika moda, turecki z drugiego argumentu, pozostałe języki dostają angielski).
+zmiana("SettingsActivity.java", "zgodność: metody tr(en, tr) dla wstawek moda",
+       '    private void showStatusMsg(String text) {\n',
+       '    private String tr(String en, String trStr) {\n'
+       '        return I18n.s(this, en, trStr);\n'
+       '    }\n'
+       '\n'
+       '    private String tr(String en, String trStr, Object... args) {\n'
+       '        return I18n.s(this, en, trStr, args);\n'
+       '    }\n'
+       '\n'
+       '    private void showStatusMsg(String text) {\n')
+
+zmiana("SetupActivity.java", "zgodność: metody tr(en, tr) dla wstawek moda",
+       '    TextView subtitle(String s) {\n',
+       '    String tr(String en, String trStr) {\n'
+       '        return I18n.s(this, en, trStr);\n'
+       '    }\n'
+       '\n'
+       '    String tr(String en, String trStr, Object... args) {\n'
+       '        return I18n.s(this, en, trStr, args);\n'
+       '    }\n'
+       '\n'
+       '    TextView subtitle(String s) {\n')
+
+# Od 2.3.0 sceny mają nazwę jako zasób (titleResource). Sceny moda (Lambo, Audi RS7) podają nazwę po angielsku,
+# tłumaczoną słownikiem moda, więc dostają własny konstruktor.
+zmiana("Scenes.java", "zgodność: scena z nazwą tekstową (sceny moda)",
+       '        public String title(Context c) {\n'
+       '            int slot = customSlotFromId(id);\n',
+       '        /** Mod PL: nazwa sceny moda po angielsku (klucz słownika); null dla scen oryginału. */\n'
+       '        private String modTytul;\n'
+       '\n'
+       '        Spec(String id, String modTytul,\n'
+       '             String bgAsset, String glassAsset, String fgAsset,\n'
+       '             boolean waterSplit, boolean leftAlign, boolean darkClock,\n'
+       '             float clockTopU, float clockSizeU, float clockLeftU,\n'
+       '             float dateTopU, float dateLeftU, boolean darkDate) {\n'
+       '            this(id, 0, bgAsset, glassAsset, fgAsset, waterSplit, leftAlign, darkClock,\n'
+       '                    clockTopU, clockSizeU, clockLeftU, dateTopU, dateLeftU, darkDate);\n'
+       '            this.modTytul = modTytul;\n'
        '        }\n'
-       '        // Dynamic pattern translations\n')
+       '\n'
+       '        public String title(Context c) {\n'
+       '            if (modTytul != null) return I18n.t(c, modTytul);\n'
+       '            int slot = customSlotFromId(id);\n')
 
 # oryginał od 2.2.5 ma polski we wspólnej gałęzi „EEEE d MMMM” (mała litera, bez przecinka); u nas osobna gałąź
 zmiana("I18n.java", "polski format daty: bez gałęzi oryginału",
@@ -97,14 +148,14 @@ zmiana("I18n.java", "polski format daty",
        '                return new SimpleDateFormat("EEEE, d. MMMM", loc).format(date);\n')
 
 zmiana("I18n.java", "polskie nazwy profili",
-       '        } else if (LANG_AZ.equals(getLang(c))) {\n',
-       '        } else if (LANG_PL.equals(getLang(c))) {\n'
+       '        } else if (LANG_AZ.equals(lang)) {\n',
+       '        } else if (LANG_PL.equals(lang)) {\n'
        '            if (name.equals("Default") || name.equals("Varsayılan")) return "Domyślny";\n'
        '            if (name.startsWith("Person ")) return "Osoba " + name.substring("Person ".length());\n'
        '            if (name.startsWith("Kişi ")) return "Osoba " + name.substring("Kişi ".length());\n'
        '            if (name.startsWith("Profile ")) return "Profil " + name.substring("Profile ".length());\n'
        '            if (name.equals("Kids")) return "Dzieci";\n'
-       '        } else if (LANG_AZ.equals(getLang(c))) {\n')
+       '        } else if (LANG_AZ.equals(lang)) {\n')
 
 # ---------------------------------------------------------------- Najczęściej oglądane: Polska
 
@@ -235,25 +286,8 @@ zmiana("Suggestions.java", "gatunki w języku interfejsu",
 
 # ---------------------------------------------------------------- pogoda po polsku
 
-zmiana("Weather.java", "polskie opisy pogody",
-       '        if (!I18n.isTr(c)) return I18n.t(c, describe(code, day));\n',
-       '        if (I18n.isPl(c)) {\n'
-       '            switch (code) {\n'
-       '                case 0: return day ? "Słonecznie" : "Bezchmurnie";\n'
-       '                case 1: return day ? "Przeważnie słonecznie" : "Lekkie zachmurzenie";\n'
-       '                case 2: return "Częściowe zachmurzenie";\n'
-       '                case 3: return "Pochmurno";\n'
-       '                case 45: case 48: return "Mgła";\n'
-       '                case 51: case 53: case 55: case 56: case 57: return "Mżawka";\n'
-       '                case 61: case 63: case 80: case 81: return "Deszcz";\n'
-       '                case 65: case 82: return "Ulewny deszcz";\n'
-       '                case 66: case 67: return "Marznący deszcz";\n'
-       '                case 71: case 73: case 75: case 77: case 85: case 86: return "Śnieg";\n'
-       '                case 95: case 96: case 99: return "Burza";\n'
-       '                default: return "";\n'
-       '            }\n'
-       '        }\n'
-       '        if (!I18n.isTr(c)) return I18n.t(c, describe(code, day));\n')
+# Opisy pogody są od 2.3.0 zasobami (weather_condition_*): polskie brzmienie ustawia pl_zasoby.txt
+# (słowa z aplikacji Pogoda Apple: „Bez chmur”, „Trochę chmur”, „Pochmurnie”, „Ulewa”…).
 
 zmiana("Weather.java", "wyszukiwanie miast w języku interfejsu",
        'search?count=8&language=en&name="\n',
@@ -348,40 +382,33 @@ zmiana("SceneHome.java", "czyszczenie listy podpisów",
        '        dockTiles.clear();\n'
        '        dockNames.clear();\n')
 
+# Od 2.3.0 dok buduje się rzędami (pętla po „buckets”), więc wiersz podpisów powstaje zaraz po wierszu ikon.
 zmiana("SceneHome.java", "wiersz podpisów pod wierszem ikon",
-       '                if (i > 0) rlp.topMargin = tileGap;\n'
-       '                dockBox.addView(row, rlp);\n'
-       '            }\n',
-       '                if (i > 0) rlp.topMargin = tileGap;\n'
-       '                dockBox.addView(row, rlp);\n'
-       '                if (namesAlways) {\n'
-       '                    nameRow = new LinearLayout(host);\n'
-       '                    nameRow.setOrientation(LinearLayout.HORIZONTAL);\n'
-       '                    nameRow.setGravity(Gravity.TOP);\n'
-       '                    nameRow.setClipChildren(false);\n'
-       '                    nameRow.setClipToPadding(false);\n'
-       '                    LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(\n'
-       '                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);\n'
-       '                    nlp.topMargin = Math.max(dp(3), Math.round(dp(5) * scale));\n'
-       '                    nlp.leftMargin = -(tileGap / 2);\n'
-       '                    nlp.rightMargin = -(tileGap / 2);\n'
-       '                    dockBox.addView(nameRow, nlp);\n'
-       '                }\n'
+       '            if (visualRowIdx > 0) rlp.topMargin = tileGap;\n'
+       '            dockBox.addView(row, rlp);\n',
+       '            if (visualRowIdx > 0) rlp.topMargin = tileGap;\n'
+       '            dockBox.addView(row, rlp);\n'
+       '            final boolean namesAlways = Scenes.isDockNamesAlways(host);   // Mod PL: stałe podpisy pod ikonami\n'
+       '            LinearLayout nameRow = null;\n'
+       '            if (namesAlways) {\n'
+       '                nameRow = new LinearLayout(host);\n'
+       '                nameRow.setOrientation(LinearLayout.HORIZONTAL);\n'
+       '                nameRow.setGravity(Gravity.TOP);\n'
+       '                nameRow.setClipChildren(false);\n'
+       '                nameRow.setClipToPadding(false);\n'
+       '                LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(\n'
+       '                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);\n'
+       '                nlp.topMargin = Math.max(dp(3), Math.round(dp(5) * scale));\n'
+       '                nlp.leftMargin = -(tileGap / 2);\n'
+       '                nlp.rightMargin = -(tileGap / 2);\n'
+       '                dockBox.addView(nameRow, nlp);\n'
        '            }\n')
 
-zmiana("SceneHome.java", "zmienne wiersza podpisów",
-       '        LinearLayout row = null;\n'
-       '        for (int i = 0; i < dockEntries.size(); i++) {\n',
-       '        boolean namesAlways = Scenes.isDockNamesAlways(host);\n'
-       '        LinearLayout nameRow = null;\n'
-       '        LinearLayout row = null;\n'
-       '        for (int i = 0; i < dockEntries.size(); i++) {\n')
-
 zmiana("SceneHome.java", "podpis pod kafelkiem",
-       '            row.addView(tile, tlp);\n'
-       '            dockTiles.add(tile);\n',
-       '            row.addView(tile, tlp);\n'
-       '            dockTiles.add(tile);\n'
+       '                row.addView(tile, tlp);\n'
+       '                dockTiles.add(tile);\n',
+       '                row.addView(tile, tlp);\n'
+       '                dockTiles.add(tile);\n'
        '            if (namesAlways && nameRow != null) {\n'
        '                TextView nm = new TextView(host);\n'
        '                Ui.textSize(nm, Math.max(7.5f, 9.5f * scale));\n'
@@ -393,7 +420,7 @@ zmiana("SceneHome.java", "podpis pod kafelkiem",
        '                nm.setEllipsize(TextUtils.TruncateAt.END);\n'
        '                nm.setIncludeFontPadding(false);\n'
        '                nm.setPadding(dp(1), 0, dp(1), 0);\n'
-       '                nm.setText(dockNameFit(dockDisplayName(dockEntries.get(i)), nm, tileSize + tileGap));\n'
+       '                nm.setText(dockNameFit(dockDisplayName(entry), nm, tileSize + tileGap));\n'
        '                nameRow.addView(nm, new LinearLayout.LayoutParams(\n'
        '                        tileSize + tileGap, ViewGroup.LayoutParams.WRAP_CONTENT));\n'
        '                dockNames.add(nm);\n'
@@ -425,27 +452,7 @@ zmiana("AppUpdater.java", "aktualizacje z repozytorium moda (zapasowy adres APK)
        '            "https://github.com/techgenius1/tvOS-Launcher/releases/latest/download/tvos-home.apk";\n',
        '            "https://github.com/' + REPO_AKTUALIZACJI + '/releases/latest/download/tvOS-Launcher-PL.apk";\n')
 
-zmiana("MainActivity.java", "nazwy tapet przez tłumaczenia",
-       '        return I18n.isTr(c) ? WALL_NAMES_TR[i] : WALL_NAMES[i];\n',
-       '        return I18n.isTr(c) ? WALL_NAMES_TR[i] : I18n.t(c, WALL_NAMES[i]);\n')
-
 # komunikaty wpisane w kodzie na sztywno, z pominięciem tłumaczeń
-zmiana("MainActivity.java", "komunikat: usunięto",
-       '        toast("Removed " + it.title);\n',
-       '        toast(I18n.t(this, "Removed ") + it.title);\n')
-
-zmiana("MainActivity.java", "komunikat: odświeżanie",
-       '        toast("Refreshing");\n',
-       '        toast(I18n.t(this, "Refreshing"));\n')
-
-zmiana("MainActivity.java", "komunikat: niedostępne",
-       '            toast("Not available on this TV");\n',
-       '            toast(I18n.t(this, "Not available on this TV"));\n')
-
-zmiana("MainActivity.java", "komunikat: przesuwanie strzałkami",
-       '        toast("Use arrows to move \\u00b7 OK when done");\n',
-       '        toast(I18n.t(this, "Use arrows to move \\u00b7 OK when done"));\n')
-
 # ---------------------------------------------------------------- poprawki po testach na boxie (2026-11-10)
 
 zmiana("SceneHome.java", "podpis doku bez łamania słowa w środku",
@@ -537,14 +544,14 @@ zmiana("MainActivity.java", "polecane: Film / Serial",
 
 # „Internal Storage” w wyborze folderu: od 2.2.0 oryginał tłumaczy sam (I18n.t), łatka niepotrzebna.
 
-zmiana("SettingsActivity.java", "krótszy tytuł ustawień po polsku",
-       '        sideTitleView.setText(tr("Home settings", "Ana ekran ayarları"));\n',
-       '        sideTitleView.setText(I18n.isPl(this) ? "Ustawienia" : tr("Home settings", "Ana ekran ayarları"));\n',
+zmiana('SettingsActivity.java', 'krótszy tytuł ustawień po polsku',
+       '        sideTitleView.setText(I18n.resourceString(SettingsActivity.this, R.string.text_home_settings_2f49b8));\n',
+       '        sideTitleView.setText(I18n.isPl(this) ? "Ustawienia" : I18n.resourceString(SettingsActivity.this, R.string.text_home_settings_2f49b8));\n',
        ile=2)
 
 zmiana("Weather.java", "dni tygodnia w prognozie wielką literą",
-       '            x.label = d.days.isEmpty() ? I18n.s(c, "Today", "Bugün") : dayFmt.format(ymd.parse(x.date));\n',
-       '            x.label = d.days.isEmpty() ? I18n.s(c, "Today", "Bugün") : dayFmt.format(ymd.parse(x.date));\n'
+       '            x.label = d.days.isEmpty() ? I18n.resourceString(c, R.string.text_today) : dayFmt.format(ymd.parse(x.date));\n',
+       '            x.label = d.days.isEmpty() ? I18n.resourceString(c, R.string.text_today) : dayFmt.format(ymd.parse(x.date));\n'
        '            if (I18n.isPl(c) && !d.days.isEmpty() && !x.label.isEmpty()) {\n'
        '                x.label = x.label.substring(0, 1).toUpperCase(I18n.locale(c)) + x.label.substring(1);\n'
        '            }\n')
@@ -714,10 +721,6 @@ zmiana("HomeDashboard.java", "pusta lista z LiveScore zastępuje starą",
        '            if (!all.isEmpty() || ModPlMecze.dziala) {\n'
        '                sMemMatches = all;\n')
 
-zmiana("HomeDashboard.java", "kafelek: brak meczów zamiast wiecznego ładowania",
-       '                    empty.setText(I18n.t(host, "football_loading"));\n',
-       '                    empty.setText(I18n.t(host, ModPlMecze.dziala ? "football_no_matches" : "football_loading"));\n')
-
 # ---------------------------------------------------------------- "Oglądaj dalej" bez komputera (2026-11-11)
 # Kod: pl/java/ModPlAdb.java. Przy włączonym debugowaniu USB launcher sam nadaje sobie dostęp.
 
@@ -742,7 +745,7 @@ zmiana("Perms.java", "Oglądaj dalej: parametr final dla wywołania zwrotnego",
        '    static void requestListener(final Activity a) {\n')
 
 zmiana("Perms.java", "Oglądaj dalej: instrukcja zamiast polecenia dla komputera",
-       '        lastResort(a, I18n.s(a, "Continue Watching & Do Not Disturb", "\\u0130zlemeye Devam Et ve Rahats\\u0131z Etmeyin"),\n'
+       '        lastResort(a, I18n.resourceString(a, R.string.text_continue_watching_do_not_disturb),\n'
        '                "adb shell cmd notification allow_listener com.techgenius.tvoslauncher/com.techgenius.tvoslauncher.MediaWatchService");\n',
        '        ModPlAdb.instrukcja(a);\n')
 
@@ -783,8 +786,8 @@ zmiana("HomeDashboard.java", "ustawienia: bez przełącznika godzin modlitw",
        '        WIDGET_PRAYER, WIDGET_FOOTBALL, WIDGET_RELEASES, WIDGET_WEATHER,\n',
        '        WIDGET_FOOTBALL, WIDGET_RELEASES, WIDGET_WEATHER,\n')
 
-zmiana("SettingsActivity.java", "ustawienia: bez metody obliczania godzin modlitw",
-       '        row(tr("Prayer calculation method", "Namaz vakti hesaplama yöntemi"),\n'
+zmiana('SettingsActivity.java', 'ustawienia: bez metody obliczania godzin modlitw',
+       '        row(I18n.resourceString(SettingsActivity.this, R.string.text_prayer_calculation_method_92d541),\n'
        '                () -> HomeDashboard.getPrayerMethodName(this),\n'
        '                this::promptPrayerMethodDialog);\n',
        '')
@@ -796,8 +799,7 @@ zmiana("SettingsActivity.java", "ustawienia: bez metody obliczania godzin modlit
 zmiana("../../../../AndroidManifest.xml", "manifest: uprawnienia powiadomień o meczach",
        '    <uses-permission android:name="android.permission.DUMP" />\n',
        '    <uses-permission android:name="android.permission.DUMP" />\n'
-       '    <!-- Mod PL: powiadomienia o meczach nad innymi aplikacjami -->\n'
-       '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n'
+       '    <!-- Mod PL: powiadomienia o meczach nad innymi aplikacjami (SYSTEM_ALERT_WINDOW ma od 2.3.0 sam oryginał) -->\n'
        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n'
        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />\n'
        '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n'
@@ -820,11 +822,11 @@ zmiana("MainActivity.java", "powrót na ekran główny: sprawdź, czy trzeba pil
        '        activeInstance = this;\n'
        '        ModPlGole.pilnuj(this);\n')
 
-zmiana("SettingsActivity.java", "ustawienia: powiadomienia o meczach",
-       '        row(tr("Add favorite football team…", "Favori futbol takımı ekle…"),\n'
+zmiana('SettingsActivity.java', 'ustawienia: powiadomienia o meczach',
+       '        row(I18n.resourceString(SettingsActivity.this, R.string.text_add_favorite_football_team_0ba5b6),\n'
        '                () -> "＋",\n'
        '                this::promptAddFavoriteTeamDialog);\n',
-       '        row(tr("Add favorite football team…", "Favori futbol takımı ekle…"),\n'
+       '        row(I18n.resourceString(SettingsActivity.this, R.string.text_add_favorite_football_team_0ba5b6),\n'
        '                () -> "＋",\n'
        '                this::promptAddFavoriteTeamDialog);\n'
        '        row(I18n.t(this, "Match alerts over other apps"),\n'
@@ -854,14 +856,14 @@ zmiana("Scenes.java", "wygląd: klasyczny schowany, zawsze nocne sceny",
        '        if (!ModPlKafelki.KLASYCZNY) return LOOK_SCENES;\n'
        '        return prefs(c).getString("look_mode", LOOK_SCENES);\n')
 
-zmiana("SettingsActivity.java", "ustawienia: bez wyboru wyglądu (początek)",
-       '        section(tr("LOOK", "GÖRÜNÜM"));\n'
+zmiana('SettingsActivity.java', 'ustawienia: bez wyboru wyglądu (początek)',
+       '        section(I18n.resourceString(SettingsActivity.this, R.string.text_look));\n'
        '        choiceRow(\n'
-       '                tr("Night scenes", "Gece sahneleri"),\n',
+       '                I18n.resourceString(SettingsActivity.this, R.string.text_night_scenes_6b95bc),\n',
        '        if (ModPlKafelki.KLASYCZNY) {\n'
-       '        section(tr("LOOK", "GÖRÜNÜM"));\n'
+       '        section(I18n.resourceString(SettingsActivity.this, R.string.text_look));\n'
        '        choiceRow(\n'
-       '                tr("Night scenes", "Gece sahneleri"),\n')
+       '                I18n.resourceString(SettingsActivity.this, R.string.text_night_scenes_6b95bc),\n')
 
 zmiana("SettingsActivity.java", "ustawienia: bez wyboru wyglądu (koniec)",
        '                    selectSection(LOOK_SCENES, true, 1);\n'
@@ -903,17 +905,17 @@ zmiana("../../../../AndroidManifest.xml", "manifest: wygaszacz ekranu",
        '\n'
        '        <!-- Continue Watching: reads the media sessions apps publish while playing. -->\n')
 
-zmiana("SettingsActivity.java", "ustawienia: wejście do ustawień wygaszacza",
-       '        row(tr("Home screen widget settings", "Ana ekran widget ayarları"),\n'
-       '                () -> (HomeDashboard.isEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı")) + "  ›",\n'
+zmiana('SettingsActivity.java', 'ustawienia: wejście do ustawień wygaszacza',
+       '        row(I18n.resourceString(SettingsActivity.this, R.string.text_home_screen_widget_settings),\n'
+       '                () -> (HomeDashboard.isEnabled(this) ? I18n.resourceString(SettingsActivity.this, R.string.status_on) : I18n.resourceString(SettingsActivity.this, R.string.status_off)) + "  ›",\n'
        '                () -> openSubMenu("home_dashboard"));\n',
-       '        row(tr("Home screen widget settings", "Ana ekran widget ayarları"),\n'
-       '                () -> (HomeDashboard.isEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı")) + "  ›",\n'
+       '        row(I18n.resourceString(SettingsActivity.this, R.string.text_home_screen_widget_settings),\n'
+       '                () -> (HomeDashboard.isEnabled(this) ? I18n.resourceString(SettingsActivity.this, R.string.status_on) : I18n.resourceString(SettingsActivity.this, R.string.status_off)) + "  ›",\n'
        '                () -> openSubMenu("home_dashboard"));\n'
        '\n'
        '        section(I18n.t(this, "SCREEN SAVER"));\n'
        '        row(I18n.t(this, "Screen saver settings"),\n'
-       '                () -> (ModPlWygaszacz.aktywny(this) ? tr("On", "Açık") : tr("Off", "Kapalı")) + "  ›",\n'
+       '                () -> (ModPlWygaszacz.aktywny(this) ? I18n.resourceString(SettingsActivity.this, R.string.status_on) : I18n.resourceString(SettingsActivity.this, R.string.status_off)) + "  ›",\n'
        '                () -> openSubMenu("mod_pl_wygaszacz"));\n')
 
 zmiana("SettingsActivity.java", "ustawienia: podmenu wygaszacza w spisie podmenu",
@@ -1025,11 +1027,11 @@ zmiana("CleanYourTv.java", "odchudzanie: lista pakietów startuje bez zaznaczeń
 # Prośby użytkownika: „nie ma wyłączać adb” oraz „te tapety też mogą być tak jak z wygaszacza … cyberpunk samochody sportowe”.
 
 zmiana('SetupActivity.java', 'kreator: tryb bezpieczny bez zamykania ADB (nazwa)',
-       '            option(l, tr("Mode: Secure Auto Setup & Close ADB (Recommended)", "Mod: Güvenli Otomatik Kurulum ve ADB\'yi Kapat (Önerilen)"),\n',
+       '            option(l, I18n.resourceString(SetupActivity.this, R.string.text_mode_secure_auto_setup_close_adb_recomme),\n',
        '            option(l, tr("Mode: Secure Auto Setup", "Mod: Güvenli Otomatik Kurulum"),\n')
 
 zmiana('SetupActivity.java', 'kreator: tryb zalecany bez zamykania ADB (opis)',
-       '                    tr("Grants WRITE_SECURE_SETTINGS once to self-repair Accessibility, then closes port 5555", "Erişilebilirliği korumak için bir kez WRITE_SECURE_SETTINGS verir, ardından port 5555\'i kapatır"),\n',
+       '                    I18n.resourceString(SetupActivity.this, R.string.text_grants_write_secure_settings_once_to_sel),\n',
        '                    tr("No recent apps or updates via ADB", "Erişilebilirliği korumak için bir kez WRITE_SECURE_SETTINGS verir; USB hata ayıklama açık kalır"),\n')
 
 # Prośba użytkownika 24.11.2026: „adb ma być włączony … zalecane daj z włączonym adb”. W trybie bezpiecznym nie
@@ -1043,8 +1045,8 @@ zmiana('SetupActivity.java', 'kreator: tryb stałego ADB pierwszy i zalecany',
        '                        LocalAdb.setAdbMode(this, LocalAdb.ADB_MODE_SECURE_CLOSE);\n'
        '                        proceedToEasyAdbOrDirections();\n'
        '                    });\n'
-       '            option(l, tr("Mode: Persistent ADB Setup (Keep ADB Open)", "Mod: Kalıcı ADB Kurulumu (ADB\'yi Açık Tut)"),\n'
-       '                    tr("Keeps network ADB enabled for CleanYourTV debloating (Note: leaves port 5555 open on LAN)", "CleanYourTV debloat özellikleri için ağ ADB\'sini açık tutar (Not: yerel ağda port 5555 açık kalır)"),\n'
+       '            option(l, I18n.resourceString(SetupActivity.this, R.string.text_mode_persistent_adb_setup_keep_adb_open),\n'
+       '                    I18n.resourceString(SetupActivity.this, R.string.text_keeps_network_adb_enabled_for_cleanyourt),\n'
        '                    false,\n'
        '                    () -> {\n'
        '                        LocalAdb.setAdbMode(this, LocalAdb.ADB_MODE_PERSISTENT);\n'
@@ -1066,20 +1068,18 @@ zmiana('SetupActivity.java', 'kreator: tryb stałego ADB pierwszy i zalecany',
        '                    });\n')
 
 
+# Od 2.3.0 kroki są w zasobach (setup_adb_close_steps / setup_adb_keep_steps). Mod nigdy nie zamyka ADB, więc w obu
+# trybach pokazujemy kroki z dopiskiem „ADB zostaje włączone” (prawdziwe we wszystkich 20 językach autora).
 zmiana('SetupActivity.java', 'kreator: podpowiedź bez zamykania ADB',
-       '                    + (secureClose ? " (ADB port 5555 will be closed automatically right after setup)." : " (ADB will remain enabled for CleanYourTV)."),\n',
-       '                    + (secureClose ? " (USB debugging stays on)." : " (ADB stays on)."),\n')
-
-zmiana('SetupActivity.java', 'kreator: podpowiedź bez zamykania ADB (tr)',
-       '                    + (secureClose ? " (Kurulumdan hemen sonra ADB port 5555 otomatik olarak kapatılacaktır)." : " (CleanYourTV için ADB açık kalacaktır).")));\n',
-       '                    + (secureClose ? " (USB hata ayıklama açık kalır)." : " (CleanYourTV için ADB açık kalacaktır).")));\n')
+       '                    secureClose ? R.string.setup_adb_close_steps : R.string.setup_adb_keep_steps));\n',
+       '                    R.string.setup_adb_keep_steps));\n')
 
 zmiana('SetupActivity.java', 'kreator: przycisk nadania zgód bez zamykania ADB',
-       '                            ? tr("Grant Permissions & Close ADB Now", "İzinleri Ver ve ADB\'yi Şimdi Kapat")\n',
+       '                            ? I18n.resourceString(SetupActivity.this, R.string.text_grant_permissions_close_adb_now)\n',
        '                            ? tr("Grant Permissions Now", "İzinleri Şimdi Ver")\n')
 
 zmiana('SetupActivity.java', 'kreator: opis przycisku bez zamykania ADB',
-       '                            ? tr("Grants WRITE_SECURE_SETTINGS & closes port 5555 when done", "WRITE_SECURE_SETTINGS verir ve bittiğinde port 5555\'i kapatır")\n',
+       '                            ? I18n.resourceString(SetupActivity.this, R.string.text_grants_write_secure_settings_closes_port)\n',
        '                            ? tr("Grants WRITE_SECURE_SETTINGS; USB debugging stays on", "WRITE_SECURE_SETTINGS verir; USB hata ayıklama açık kalır")\n')
 
 zmiana('SetupActivity.java', 'kreator: okno „ADB zamknięte” tylko, gdy naprawdę je zamknięto',
@@ -1098,92 +1098,96 @@ zmiana('LocalAdb.java', 'automatyczna konfiguracja: wynik bez „ADB zamknięte�
        'cb.onResult(true, closeAdbAfter && ModPlAdb.ZAMYKAJ_ADB ? "CLOSED_ADB" : null);')
 
 zmiana('LocalAdb.java', 'nazwa trybu bezpiecznego bez zamykania ADB',
-       '                "Secure Mode — WRITE_SECURE_SETTINGS & Close ADB (Recommended)",\n',
-       '                "Secure Mode — WRITE_SECURE_SETTINGS, ADB stays on (limited)",\n')
+       '        return I18n.resourceString(c, R.string.text_secure_mode_write_secure_settings_close);\n',
+       '        return I18n.s(c, "Secure Mode — WRITE_SECURE_SETTINGS, ADB stays on (limited)",\n'
+       '                "Güvenli Mod — WRITE_SECURE_SETTINGS, ADB açık kalır (sınırlı)");\n')
 
-zmiana('LocalAdb.java', 'nazwa trybu bezpiecznego bez zamykania ADB (tr)',
-       '                "Güvenli Mod — WRITE_SECURE_SETTINGS ve ADB Kapat (Önerilen)");\n',
-       '                "Güvenli Mod — WRITE_SECURE_SETTINGS, ADB açık kalır (Önerilen)");\n')
-
+# Okno wyboru trybu ADB w ustawieniach (od 2.3.0 teksty w zasobach): mod nie zamyka ADB, zalecany jest tryb stały.
 zmiana('SettingsActivity.java', 'ustawienia: tryb bezpieczny bez zamykania ADB',
-       '                    + tr("Secure Mode — Grant WRITE_SECURE_SETTINGS & Close ADB (Recommended)",\n',
-       '                    + tr("Secure Mode — Grant WRITE_SECURE_SETTINGS, ADB stays on (limited)",\n')
+       '                + I18n.resourceString(SettingsActivity.this, R.string.text_secure_mode_grant_write_secure_settings));\n',
+       '                + tr("Secure Mode — Grant WRITE_SECURE_SETTINGS, ADB stays on (limited)",\n'
+       '                     "Güvenli Mod — WRITE_SECURE_SETTINGS Ver, ADB açık kalır (sınırlı)"));\n')
 
 zmiana('SettingsActivity.java', 'ustawienia: tryb stałego ADB zalecany',
-       '                    + tr("Persistent ADB Mode — Keep Network ADB Open (Optional)",\n',
-       '                    + tr("Persistent ADB Mode — Keep Network ADB Open (Recommended)",\n')
-
-zmiana('SettingsActivity.java', 'ustawienia: komunikat trybu stałego ADB',
-       '                        showStatusMsg(tr("Persistent ADB Mode selected — Port 5555 stays open for CleanYourTV & ADB tools.",\n',
-       '                        showStatusMsg(tr("Persistent ADB Mode selected — ADB stays on for recent apps, updates and ADB tools.",\n')
-
-zmiana('SettingsActivity.java', 'ustawienia: tryb bezpieczny bez zamykania ADB (tr)',
-       '                         "Güvenli Mod — WRITE_SECURE_SETTINGS Ver ve ADB\'yi Kapat (Önerilen)"),\n',
-       '                         "Güvenli Mod — WRITE_SECURE_SETTINGS Ver, ADB açık kalır (Önerilen)"),\n')
+       '                + I18n.resourceString(SettingsActivity.this, R.string.settings_adb_mode_persistent_port));\n',
+       '                + tr("Persistent ADB Mode — Keep Network ADB Open (Recommended)",\n'
+       '                     "Kalıcı ADB Modu — Ağ ADB\'sini Açık Tut (Önerilen)"));\n')
 
 zmiana('SettingsActivity.java', 'ustawienia: komunikat trybu bezpiecznego',
-       '                        showStatusMsg(tr("Secure Mode selected — ADB will grant WRITE_SECURE_SETTINGS and close port 5555 when paired.",\n',
-       '                        showStatusMsg(tr("Secure Mode selected — ADB grants WRITE_SECURE_SETTINGS once; USB debugging stays on.",\n')
-
-zmiana('SettingsActivity.java', 'ustawienia: komunikat trybu bezpiecznego (tr)',
-       '                                "Güvenli Mod seçildi — Eşleştirildiğinde WRITE_SECURE_SETTINGS verilir ve port 5555 kapatılır."));\n',
+       '                        showStatusMsg(I18n.resourceString(SettingsActivity.this, R.string.text_secure_mode_selected_adb_will_grant_writ));\n',
+       '                        showStatusMsg(tr("Secure Mode selected — ADB grants WRITE_SECURE_SETTINGS once; USB debugging stays on.",\n'
        '                                "Güvenli Mod seçildi — WRITE_SECURE_SETTINGS bir kez verilir; USB hata ayıklama açık kalır."));\n')
 
-zmiana('SettingsActivity.java', 'tapety: nazwa trybu',
-       '        choiceRow(tr("Reddit Wallpapers", "Reddit Duvar Kağıtları"),\n',
-       '        choiceRow(tr("Wallpapers from the internet", "İnternetten Duvar Kağıtları"),\n')
+zmiana('SettingsActivity.java', 'ustawienia: komunikat trybu stałego ADB',
+       '                        showStatusMsg(I18n.resourceString(SettingsActivity.this, R.string.text_persistent_adb_mode_selected_port_5555_s));\n',
+       '                        showStatusMsg(tr("Persistent ADB Mode selected — ADB stays on for recent apps, updates and ADB tools.",\n'
+       '                                "Kalıcı ADB Modu seçildi — ADB son uygulamalar, güncellemeler ve ADB araçları için açık kalır."));\n')
 
-zmiana('SettingsActivity.java', 'tapety: opis trybu',
-       '                tr("Auto-changing 1080p/4K wallpapers from your selected subreddits",\n',
-       '                tr("Auto-changing wallpapers: sports cars, cyberpunk cities, landscapes or cities",\n')
-
-zmiana('SettingsActivity.java', 'tapety: opis trybu (tr)',
-       '                   "Seçtiğiniz subreddit\'lerden otomatik değişen 1080p/4K duvar kağıtları"),\n',
-       '                   "Otomatik değişen duvar kağıtları: spor arabalar, siberpunk şehirler, manzaralar veya şehirler"),\n')
-
-zmiana('SettingsActivity.java', 'tapety: nagłówek opcji',
-       '            section(tr("REDDIT WALLPAPER OPTIONS", "REDDIT DUVAR KAĞIDI SEÇENEKLERİ"));\n',
-       '            section(tr("WALLPAPER OPTIONS", "DUVAR KAĞIDI SEÇENEKLERİ"));\n')
-
-zmiana('SettingsActivity.java', 'tapety: komunikat pobierania',
-       '                        showStatusMsg(tr("Fetching next Reddit wallpaper…", "Sonraki Reddit duvar kağıdı indiriliyor…"));\n',
-       '                        showStatusMsg(tr("Fetching the next wallpaper…", "Sonraki duvar kağıdı indiriliyor…"));\n')
-
-zmiana('SettingsActivity.java', 'tapety: komunikat gotowe',
-       '                                showStatusMsg(tr("Reddit wallpaper updated.", "Reddit duvar kağıdı güncellendi.")));\n',
-       '                                showStatusMsg(tr("Wallpaper updated.", "Duvar kağıdı güncellendi.")));\n')
-
-zmiana('CustomMedia.java', 'tapety: nazwa trybu w podsumowaniu',
-       '            return I18n.s(c, "Reddit Wallpapers", "Reddit Duvar Kağıtları");\n',
-       '            return I18n.s(c, "Wallpapers from the internet", "İnternetten Duvar Kağıtları");\n')
-
-zmiana('Scenes.java', 'tapety: nazwa sceny',
-       '            REDDIT_WALLPAPER_ID, "Reddit Wallpapers", "Reddit Duvar Kağıtları",\n',
-       '            REDDIT_WALLPAPER_ID, "Wallpapers from the internet", "İnternetten Duvar Kağıtları",\n')
-
-zmiana('ControlPanelOverlay.java', 'tapety: następna tapeta (ControlPanelOverlay.java)',
-       '                    I18n.s(svc, "Skip to the next Reddit wallpaper", "Sonraki Reddit duvar kağıdına geç"),\n',
-       '                    I18n.s(svc, "Skip to the next wallpaper", "Sonraki duvar kağıdına geç"),\n')
-
-zmiana('ControlPanelOverlay.java', 'tapety: ładowanie tapety (ControlPanelOverlay.java)',
-       '                                I18n.s(svc, "Loading next Reddit wallpaper…", "Sonraki Reddit duvar kağıdı yükleniyor…"),\n',
-       '                                I18n.s(svc, "Loading the next wallpaper…", "Sonraki duvar kağıdı yükleniyor…"),\n')
-
-zmiana('SceneHome.java', 'tapety: następna tapeta (SceneHome.java)',
-       '                    I18n.s(host, "Skip to the next Reddit wallpaper", "Sonraki Reddit duvar kağıdına geç"),\n',
-       '                    I18n.s(host, "Skip to the next wallpaper", "Sonraki duvar kağıdına geç"),\n')
-
-zmiana('SceneHome.java', 'tapety: ładowanie tapety (SceneHome.java)',
-       '                        host.toast(I18n.s(host, "Loading next Reddit wallpaper…", "Sonraki Reddit duvar kağıdı yükleniyor…"));\n',
-       '                        host.toast(I18n.s(host, "Loading the next wallpaper…", "Sonraki duvar kağıdı yükleniyor…"));\n')
+# Teksty tapet („Reddit Wallpapers” -> „Wallpapers from the internet” itd.) są od 2.3.0 zasobami:
+# brzmienie polskie i angielskie ustawia pl_zasoby.txt (sekcja „tapety z internetu”).
 
 zmiana('CustomMedia.java', 'tapety: adresy z tematów wygaszacza, Reddit tylko awaryjnie',
        '    private static List<String> fetchRedditImageUrls(Context c, String scope) {\n        List<String> urls = new ArrayList<>();\n',
        '    /** Mod PL: po zmianie tematów tapet następna tapeta ma pochodzić już z nowej listy. */\n    static void wyczyscTalieTapet(String scope) {\n        synchronized (redditUrlDeckMap) {\n            redditUrlDeckMap.remove(scope);\n            redditDeckIdxMap.remove(scope);\n        }\n    }\n\n    private static List<String> fetchRedditImageUrls(Context c, String scope) {\n        List<String> modPl = ModPlWygaszacz.adresyTapet(c, scope);   // Mod PL: tematy jak w wygaszaczu\n        if (!modPl.isEmpty()) return ModPlTapety.bezOdrzuconych(c, scope, modPl);\n        List<String> urls = new ArrayList<>();\n')
 
 zmiana('SettingsActivity.java', 'tapety: tematy zdjęć zamiast listy subredditów',
-       '            row("＋  " + tr("Add custom subreddit…", "Özel subreddit ekle…"),\n                    () -> "r/…",\n                    () -> promptAddCustomSubredditDialog(scope));\n\n            section(tr("SUBREDDITS (SELECT SINGLE OR MULTIPLE)", "SUBREDDIT\'LER (TEKLİ VEYA ÇOKLU SEÇİM)"));\n            java.util.Set<String> activeSubs = CustomMedia.getRedditSubreddits(this, scope);\n            List<String> allSubs = CustomMedia.getAllKnownRedditSubreddits(this, scope);\n            for (final String sub : allSubs) {\n                boolean on = false;\n                for (String a : activeSubs) {\n                    if (a.equalsIgnoreCase(sub)) {\n                        on = true;\n                        break;\n                    }\n                }\n                choiceRow("r/" + sub,\n                        on ? tr("Selected", "Seçili") : tr("Tap to include", "Dahil etmek için dokunun"),\n                        on,\n                        () -> {\n                            CustomMedia.toggleRedditSubreddit(this, scope, sub);\n                            CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n                            rebuildMainRows();\n                        });\n            }\n',
-       '            section(I18n.t(this, "PHOTO THEMES"));\n            row(I18n.t(this, "Sports cars"),\n                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.SAMOCHODY) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n                    () -> {\n                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.SAMOCHODY);\n                        CustomMedia.wyczyscTalieTapet(scope);\n                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n                        refreshAll();\n                    });\n            row(I18n.t(this, "Cyberpunk cities"),\n                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.CYBERPUNK) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n                    () -> {\n                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.CYBERPUNK);\n                        CustomMedia.wyczyscTalieTapet(scope);\n                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n                        refreshAll();\n                    });\n            row(I18n.t(this, "Landscapes"),\n                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.KRAJOBRAZY) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n                    () -> {\n                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.KRAJOBRAZY);\n                        CustomMedia.wyczyscTalieTapet(scope);\n                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n                        refreshAll();\n                    });\n            row(I18n.t(this, "Cities"),\n                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.MIASTA) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n                    () -> {\n                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.MIASTA);\n                        CustomMedia.wyczyscTalieTapet(scope);\n                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n                        refreshAll();\n                    });\n')
+       '            row("＋  " + I18n.resourceString(SettingsActivity.this, R.string.text_add_custom_subreddit),\n'
+       '                    () -> "r/…",\n'
+       '                    () -> promptAddCustomSubredditDialog(scope));\n'
+       '\n'
+       '            section(I18n.resourceString(SettingsActivity.this, R.string.text_subreddits_select_single_or_multiple));\n'
+       '            java.util.Set<String> activeSubs = CustomMedia.getRedditSubreddits(this, scope);\n'
+       '            List<String> allSubs = CustomMedia.getAllKnownRedditSubreddits(this, scope);\n'
+       '            for (final String sub : allSubs) {\n'
+       '                boolean on = false;\n'
+       '                for (String a : activeSubs) {\n'
+       '                    if (a.equalsIgnoreCase(sub)) {\n'
+       '                        on = true;\n'
+       '                        break;\n'
+       '                    }\n'
+       '                }\n'
+       '                choiceRow("r/" + sub,\n'
+       '                        on ? I18n.resourceString(SettingsActivity.this, R.string.text_selected) : I18n.resourceString(SettingsActivity.this, R.string.text_tap_to_include),\n'
+       '                        on,\n'
+       '                        () -> {\n'
+       '                            CustomMedia.toggleRedditSubreddit(this, scope, sub);\n'
+       '                            CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n'
+       '                            rebuildMainRows();\n'
+       '                        });\n'
+       '            }\n',
+       '            section(I18n.t(this, "PHOTO THEMES"));\n'
+       '            row(I18n.t(this, "Sports cars"),\n'
+       '                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.SAMOCHODY) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n'
+       '                    () -> {\n'
+       '                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.SAMOCHODY);\n'
+       '                        CustomMedia.wyczyscTalieTapet(scope);\n'
+       '                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n'
+       '                        refreshAll();\n'
+       '                    });\n'
+       '            row(I18n.t(this, "Cyberpunk cities"),\n'
+       '                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.CYBERPUNK) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n'
+       '                    () -> {\n'
+       '                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.CYBERPUNK);\n'
+       '                        CustomMedia.wyczyscTalieTapet(scope);\n'
+       '                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n'
+       '                        refreshAll();\n'
+       '                    });\n'
+       '            row(I18n.t(this, "Landscapes"),\n'
+       '                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.KRAJOBRAZY) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n'
+       '                    () -> {\n'
+       '                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.KRAJOBRAZY);\n'
+       '                        CustomMedia.wyczyscTalieTapet(scope);\n'
+       '                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n'
+       '                        refreshAll();\n'
+       '                    });\n'
+       '            row(I18n.t(this, "Cities"),\n'
+       '                    () -> ModPlWygaszacz.tematTapet(this, scope, ModPlWygaszacz.MIASTA) ? tr("On", "Açık") : tr("Off", "Kapalı"),\n'
+       '                    () -> {\n'
+       '                        ModPlWygaszacz.przelaczTematTapet(this, scope, ModPlWygaszacz.MIASTA);\n'
+       '                        CustomMedia.wyczyscTalieTapet(scope);\n'
+       '                        CustomMedia.fetchNextRedditWallpaperAsync(this, scope, null);\n'
+       '                        refreshAll();\n'
+       '                    });\n')
 
 # ---------------------------------------------------------------- zegar chowa się też na tapetach ekranu głównego (2026-11-12)
 # Kod: pl/java/ModPlTapety.java (analiza wspólna z wygaszaczem). Prośby użytkownika: „ten zegar ma mieć ten efekt”,
@@ -1295,11 +1299,11 @@ zmiana('CustomMedia.java', 'tapety z internetu: nic nie pasowało pod zegar, zos
 # więc sceny są tam ukryte (ModPlTapety.scenaDostepna) i nie wchodzą do rotacji ani na listy.
 zmiana('Scenes.java', 'wbudowane tapety: czerwone Lamborghini i Audi RS7 nocą do wyboru jak pozostałe sceny',
        '                88f, 0f, false)\n    };',
-       '                88f, 0f, false),\n        // Mod PL: czerwone Lamborghini (użytkownik 12.11.2026: „miało być w instalce do wyboru tak jak te, co już były”).\n        // Pierwszego planu nie ma w pliku: zegar ustawia i chowa za dachem auta analiza z ModPlTapety, jak przy tapetach z internetu.\n        new Spec("lambo", "Red Lamborghini", "Kırmızı Lamborghini",\n                "mod_pl/ulubiona-lamborghini.jpg", null, null,\n                false, false, false,\n                68f, 190f, 48f,\n                45f, 52f, false),\n'
+       '                88f, 0f, false),\n        // Mod PL: czerwone Lamborghini (użytkownik 12.11.2026: „miało być w instalce do wyboru tak jak te, co już były”).\n        // Pierwszego planu nie ma w pliku: zegar ustawia i chowa za dachem auta analiza z ModPlTapety, jak przy tapetach z internetu.\n        new Spec("lambo", "Red Lamborghini",\n                "mod_pl/ulubiona-lamborghini.jpg", null, null,\n                false, false, false,\n                68f, 190f, 48f,\n                45f, 52f, false),\n'
        '        // Mod PL: Audi RS7 nocą, przycięte zdjęcie użytkownika, zrobione jak stałe sceny: wycięty dach auta jako pierwszy plan\n'
        '        // i postać w kapturze, stałe miejsce zegara (lewy brzeg „0” za ramieniem, dół cyfr za dachem).\n'
        '        // Pliki: kanwa-kafelki/narzedzia/scena_rs7.py (kadr 1,12).\n'
-       '        new Spec("audi_rs7", "Audi RS7 at night", "Gece Audi RS7",\n'
+       '        new Spec("audi_rs7", "Audi RS7 at night",\n'
        '                "mod_pl/ulubiona-audi-rs7.jpg", "mod_pl/scena-audi-rs7-glass.jpg", "mod_pl/scena-audi-rs7-fg.webp",\n'
        '                false, false, false,\n'
        '                89.5f, 190f, 0f,\n'
@@ -1366,9 +1370,44 @@ zmiana("HomeDashboard.java", "widżet krykieta usunięty",
        '        return prefs(c).getBoolean(KEY_W_CRICKET, false);\n',
        '        return false;\n')
 
-zmiana("HomeDashboard.java", "ustawienia: bez przełącznika krykieta",
-       '        WIDGET_CRICKET, WIDGET_NEWS, WIDGET_TOP_MEDIA\n',
-       '        WIDGET_NEWS, WIDGET_TOP_MEDIA\n')
+# Od 2.3.0 oryginał ma jeszcze kafelki „Teraz w kinach”, „Wspólne notatki”, „Kalendarz” i „Czyszczenie pamięci”.
+# Decyzja użytkownika z 1.12.2026: notatki, kalendarz i czyszczenie pamięci „to niepotrzebne” (pamięć czyści się
+# z Centrum sterowania), więc wylatują razem z krykietem. „Teraz w kinach” zostaje do włączenia w ustawieniach,
+# domyślnie wyłączony, dopóki nie dostanie okna w naszym stylu.
+zmiana("HomeDashboard.java", "ustawienia: bez przełączników krykieta, notatek, kalendarza i czyszczenia pamięci",
+       '        WIDGET_CRICKET, WIDGET_NEWS, WIDGET_TOP_MEDIA, WIDGET_CINEMAS,\n'
+       '        WIDGET_NOTES, WIDGET_CALENDAR, WIDGET_CLEANUP\n',
+       '        WIDGET_NEWS, WIDGET_TOP_MEDIA, WIDGET_CINEMAS\n')
+
+zmiana("HomeDashboard.java", "widżet notatek usunięty",
+       '        return prefs(c).getBoolean(KEY_W_NOTES, true);\n',
+       '        return false;\n')
+
+zmiana("HomeDashboard.java", "widżet kalendarza usunięty",
+       '        return prefs(c).getBoolean(KEY_W_CALENDAR, true);\n',
+       '        return false;\n')
+
+zmiana("HomeDashboard.java", "widżet czyszczenia pamięci usunięty",
+       '        return prefs(c).getBoolean(KEY_W_CLEANUP, true);\n',
+       '        return false;\n')
+
+zmiana("HomeDashboard.java", "widżet Teraz w kinach domyślnie wyłączony",
+       '        return prefs(c).getBoolean(KEY_W_CINEMAS, true);\n',
+       '        return prefs(c).getBoolean(KEY_W_CINEMAS, false);\n')
+
+zmiana("SettingsActivity.java", "ustawienia: bez adresu kalendarza iCal",
+       '        row("📅  " + I18n.resourceString(SettingsActivity.this, R.string.settings_calendar_ical_url),\n'
+       '                () -> NotesCalendarWidgets.getIcalUrl(this).isEmpty()\n'
+       '                        ? I18n.resourceString(SettingsActivity.this, R.string.text_not_set)\n'
+       '                        : I18n.resourceString(SettingsActivity.this, R.string.settings_configured_check),\n'
+       '                () -> NotesCalendarWidgets.promptIcalUrlDialog(this, this::refreshAll));\n',
+       '')
+
+# Kalendarza u nas nie ma, więc launcher nie prosi o dostęp do kalendarza.
+zmiana("../../../../AndroidManifest.xml", "manifest: bez uprawnienia do kalendarza",
+       '    <!-- Calendar widget: optional Google / device calendar sync. -->\n'
+       '    <uses-permission android:name="android.permission.READ_CALENDAR" />\n',
+       '')
 
 # Od 2.2.5 zmiana miasta pogody od razu pobiera też godziny modlitw (api.aladhan.com) dla tego miejsca.
 # Modlitw u nas nie ma, więc tego zapytania nie wysyłamy.
@@ -1379,8 +1418,8 @@ zmiana("Weather.java", "bez pobierania godzin modlitw przy zmianie miasta pogody
 # Od 2.2.5 oryginał wczytuje zdjęcia scen i rysuje kadr ekranu głównego w RGB_565 zamiast ARGB_8888 (mniej pamięci).
 # U nas zostają pełne kolory jak w 2.2.0 (ModPlTapety.PELNE_KOLORY): nocne niebo i szkło cyfr bez pasów.
 zmiana("Scenes.java", "sceny w pełnych kolorach: zdjęcia",
-       '            opts.inPreferredConfig = isOpaqueJpeg ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;\n',
-       '            opts.inPreferredConfig = (isOpaqueJpeg && !ModPlTapety.PELNE_KOLORY)\n'
+       '            opts.inPreferredConfig = isOpaqueBg ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;\n',
+       '            opts.inPreferredConfig = (isOpaqueBg && !ModPlTapety.PELNE_KOLORY)\n'
        '                    ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;\n')
 
 zmiana("Scenes.java", "sceny w pełnych kolorach: rysowany kadr",
@@ -1396,8 +1435,8 @@ zmiana("SettingsActivity.java", "własna scena: bez wiersza warstwy pierwszego p
        '                    final boolean hasFg = CustomMedia.hasCustomSceneForeground(this, slot);\n')
 
 # Od 2.2.5 w ustawieniach widżetów jest wybór miasta dla godzin modlitw; bez modlitw wiersz jest zbędny.
-zmiana("SettingsActivity.java", "ustawienia: bez wyboru miasta godzin modlitw",
-       '        row("🕌  " + tr("Prayer times location", "Namaz vakti konumu") + "…",\n'
+zmiana('SettingsActivity.java', 'ustawienia: bez wyboru miasta godzin modlitw',
+       '        row("🕌  " + I18n.resourceString(SettingsActivity.this, R.string.text_prayer_times_location_3a3188) + "…",\n'
        '                () -> HomeDashboard.getPrayerLocationSummary(this),\n'
        '                () -> openSubMenu("prayer_location"));\n',
        '')
@@ -1421,8 +1460,8 @@ zmiana("HomeDashboard.java", "wiadomości: data i odnośnik z kanału RSS",
        '                        nh.link = decodeXmlEntities(extractXmlTag(block, "link"));\n')
 
 zmiana("HomeDashboard.java", "wiadomości: dostęp do listy",
-       '    private static List<NewsHeadline> sMemNews = new ArrayList<NewsHeadline>();\n',
-       '    private static List<NewsHeadline> sMemNews = new ArrayList<NewsHeadline>();\n'
+       '    private static volatile List<NewsHeadline> sMemNews = new ArrayList<NewsHeadline>();\n',
+       '    private static volatile List<NewsHeadline> sMemNews = new ArrayList<NewsHeadline>();\n'
        '\n'
        '    /** Mod PL: kopia ostatnio pobranych nagłówków (kafelek i okno moda). */\n'
        '    static List<NewsHeadline> modPlWiadomosci() {\n'
@@ -1492,16 +1531,21 @@ zmiana("HomeDashboard.java", "okno Top filmy i seriale w naszym stylu",
 # nachodzą na ten dok”). Przesuwamy je o tyle, o ile prawdziwy dok jest wyższy od założonego; odstęp nad dokiem
 # zostaje taki jak w oryginale.
 
-# Od 2.2.5 oryginał sam liczy górę doku z rzędów, skali i dymka z nazwą, ale nadal bez naszych podpisów pod ikonami;
-# gdy dok jest już zmierzony, bierzemy jego prawdziwą wysokość.
+# Od 2.2.5 oryginał sam liczy górę doku z rzędów, skali i dymka z nazwą (od 2.3.0 w getDockClearTopPx), ale nadal
+# bez naszych podpisów pod ikonami; gdy dok jest już zmierzony, bierzemy jego prawdziwą wysokość. Dolne granice
+# (176 i 166 dp) obniżamy, bo przy trzech rzędach z podpisami półka i kafelki muszą móc pójść wyżej.
 zmiana("SceneHome.java", "widżety i półka zawsze nad dokiem (prawdziwa wysokość doku)",
-       '        int dockPadAbove = dp(4);\n'
-       '        return Math.max(dp(190), Math.min(dp(SHELF_TOP_DP), dockTop - dockPadAbove - cardAreaH));\n',
-       '        int dockPadAbove = dp(4);\n'
-       '        if (dockBox != null && dockBox.getHeight() > 0) {   // Mod PL: prawdziwa wysokość doku\n'
-       '            dockTop = Math.min(dockTop, host.screenH - dp(14) - dockBox.getHeight() - tooltipH);\n'
-       '        }\n'
-       '        return Math.max(dp(96), Math.min(dp(SHELF_TOP_DP), dockTop - dockPadAbove - cardAreaH));\n')
+       '        return host.screenH - dp(14) - dockBoxH - tooltipH;\n',
+       '        if (dockBox != null && dockBox.getHeight() > dockBoxH) dockBoxH = dockBox.getHeight();   // Mod PL\n'
+       '        return host.screenH - dp(14) - dockBoxH - tooltipH;\n')
+
+zmiana("SceneHome.java", "półka nad dokiem: niższa dolna granica",
+       '        return Math.max(dp(176), Math.min(dp(SHELF_TOP_DP), dockClearTop - dockPadAbove - cardAreaH));\n',
+       '        return Math.max(dp(96), Math.min(dp(SHELF_TOP_DP), dockClearTop - dockPadAbove - cardAreaH));\n')
+
+zmiana("SceneHome.java", "kafelki nad dokiem: niższa dolna granica",
+       '        return Math.max(dp(166), Math.min(defaultTop, dockClearTop - desiredGap - widgetVisualH));\n',
+       '        return Math.max(dp(96), Math.min(defaultTop, dockClearTop - desiredGap - widgetVisualH));\n')
 
 zmiana("SceneHome.java", "widżety i półka: przeliczenie po zmianie wysokości doku",
        '        dockBox = new LinearLayout(host);\n',
@@ -1874,9 +1918,9 @@ zmiana("Scenes.java", "centrum sterowania: ustawienie układu",
        '        prefs(c).edit().putInt("mod_pl_uklad_centrum", uklad).apply();\n'
        '    }\n')
 
-zmiana("SettingsActivity.java", "centrum sterowania: wiersz układu w ustawieniach",
+zmiana('SettingsActivity.java', 'centrum sterowania: wiersz układu w ustawieniach',
        '    void pageControlPanel() {\n'
-       '        section(tr("BACKGROUND MODE", "ARKA PLAN MODU"));\n',
+       '        section(I18n.resourceString(SettingsActivity.this, R.string.text_background_mode));\n',
        '    void pageControlPanel() {\n'
        '        section(tr("LAYOUT", "DÜZEN"));   // Mod PL\n'
        '        row(tr("Control Center layout", "Denetim Merkezi düzeni"),\n'
@@ -1885,7 +1929,7 @@ zmiana("SettingsActivity.java", "centrum sterowania: wiersz układu w ustawienia
        '                    ModPlCentrum.nastepny(this);\n'
        '                    refreshAll();\n'
        '                });\n'
-       '        section(tr("BACKGROUND MODE", "ARKA PLAN MODU"));\n')
+       '        section(I18n.resourceString(SettingsActivity.this, R.string.text_background_mode));\n')
 
 zmiana("ControlPanelOverlay.java", "centrum sterowania: wymiary kapsuł jak w tvOS",
        '        int col = dp(unit, 141);\n'
@@ -1904,11 +1948,10 @@ zmiana("ControlPanelOverlay.java", "centrum sterowania: duży kafel zasilania i 
        '            int rowIdx = i / 2;\n'
        '            int x = pad + colIdx * (col + gap);\n'
        '            int y = pad + rowIdx * (cap + gap);\n'
-       '            View tile = makeTile(c, panel, x, y, col, cap, unit, screenW, screenH, glassSource,\n'
-       '                    cs.glyph, cs.title, cs.status, cs.click);\n'
-       '            if (cs.isMemory) {\n'
-       '                attachMemoryBar(c, tile, unit);\n'
-       '            }\n'
+       '            View tile = cs.isMemory\n'
+       '                    ? makeMemoryRingTile(c, panel, x, y, col, cap, unit, screenW, screenH, glassSource)\n'
+       '                    : makeTile(c, panel, x, y, col, cap, unit, screenW, screenH, glassSource,\n'
+       '                            cs.glyph, cs.title, cs.status, cs.click);\n'
        '            outCells.add(tile);\n'
        '        }\n'
        '\n'
@@ -1940,11 +1983,10 @@ zmiana("ControlPanelOverlay.java", "centrum sterowania: duży kafel zasilania i 
        '                tw = m[2];\n'
        '                th = m[3];\n'
        '            }\n'
-       '            View tile = makeTile(c, panel, x, y, tw, th, unit, screenW, screenH, glassSource,\n'
-       '                    cs.glyph, cs.title, cs.status, cs.click);\n'
-       '            if (cs.isMemory) {\n'
-       '                attachMemoryBar(c, tile, unit);\n'
-       '            }\n'
+       '            View tile = cs.isMemory\n'
+       '                    ? makeMemoryRingTile(c, panel, x, y, tw, th, unit, screenW, screenH, glassSource)\n'
+       '                    : makeTile(c, panel, x, y, tw, th, unit, screenW, screenH, glassSource,\n'
+       '                            cs.glyph, cs.title, cs.status, cs.click);\n'
        '            outCells.add(tile);\n'
        '        }\n'
        '\n'
@@ -1981,25 +2023,86 @@ zmiana("ControlPanelOverlay.java", "centrum sterowania: ciemne ikony zasilania i
        '                : 0xFF111114, 0xFF111114);   // Mod PL\n')
 
 zmiana("ControlPanelOverlay.java", "centrum sterowania: nazwy w dwóch liniach i duży kafel zasilania",
-       '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n'
-       '        lp.leftMargin = x;\n'
-       '        lp.topMargin = y;\n'
-       '        panel.addView(t, lp);\n'
-       '        return t;\n',
+       '            if (subRef != null && status != null) subRef.setText(status.get());\n'
+       '        });\n'
+       '\n'
+       '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n',
+       '            if (subRef != null && status != null) subRef.setText(status.get());\n'
+       '        });\n'
+       '\n'
        '        ModPlCentrum.dopasuj(c, t, gi, titleRef[0], subRef, w, h, unit, gs);   // Mod PL\n'
-       '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n'
-       '        lp.leftMargin = x;\n'
-       '        lp.topMargin = y;\n'
-       '        panel.addView(t, lp);\n'
-       '        return t;\n')
+       '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n')
 
 zmiana("ControlPanelOverlay.java", "centrum sterowania: róg kafla pogody jak dużego kafla",
        '        float radius = dp(unit, 18);\n',
        '        float radius = ModPlCentrum.promienPogody(c, dp(unit, 18), unit, h);   // Mod PL\n')
 
-zmiana("ControlPanelOverlay.java", "centrum sterowania: pasek pamięci w węższej kapsule",
-       '        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(unit, 78), dp(unit, 4));\n',
-       '        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ModPlCentrum.pasekPamieci(c, unit, 78f), dp(unit, 4));   // Mod PL\n')
+# Kafelek pogody w Centrum sterowania: w węższych układach tvOS 27 „0° · Warszawa” było ucinane do „0° · Warsz…”
+# (zrzut z emulatora 1.12.2026). Napis zmniejsza czcionkę, żeby zmieścić całość, i dopiero potem ucina.
+zmiana("ControlPanelOverlay.java", "pogoda w centrum sterowania: temperatura i miasto bez ucinania",
+       '        curTitleTv.setEllipsize(TextUtils.TruncateAt.END);\n'
+       '        leftTexts.addView(curTitleTv);\n',
+       '        curTitleTv.setEllipsize(TextUtils.TruncateAt.END);\n'
+       '        ModPlCentrum.zmiescWLinii(curTitleTv);   // Mod PL\n'
+       '        leftTexts.addView(curTitleTv);\n')
+
+# Kapsuła „Pamięć” od 2.3.0 (wybór użytkownika 1.12.2026 na kanwie: wariant „C z kolorem”). Oryginał ma własny kafelek
+# z pierścieniem i liczbą procentów; w układach tvOS 27 zostaje nasz układ kapsuły, a pasek zajętości zastępuje zielony
+# pierścień (#30D158) wokół pomniejszonej ikony kości, z napisem „43% zajęte”. Działanie w całości autora:
+# OK czyści pamięć w miejscu (aplikacja na ekranie chroniona), przytrzymanie OK otwiera ostatnie aplikacje.
+zmiana("ControlPanelOverlay.java", "pamięć: średnica pierścienia w układzie tvOS",
+       '        int ringSize = dp(unit, 36);\n',
+       '        int ringSize = ModPlCentrum.pierscien(c, unit, dp(unit, 36));   // Mod PL\n')
+
+zmiana("ControlPanelOverlay.java", "pamięć: cieńsza kreska pierścienia w układzie tvOS",
+       '            float stroke = Math.max(2f, unit * 3.6f);\n',
+       '            float stroke = ModPlCentrum.gruboscPierscienia(c, unit, Math.max(2f, unit * 3.6f));   // Mod PL\n')
+
+zmiana("ControlPanelOverlay.java", "pamięć: zielony Apple i tor pierścienia w układzie tvOS",
+       '                arcPaint.setColor(focusedLightBg ? 0xFF059669 : 0xFF34D399);\n'
+       '            }\n'
+       '        }\n',
+       '                arcPaint.setColor(focusedLightBg ? 0xFF059669 : 0xFF34D399);\n'
+       '            }\n'
+       '            // Mod PL: w układach tvOS stały zielony systemowy Apple i spokojniejszy tor\n'
+       '            trackPaint.setColor(ModPlCentrum.torPierscienia(getContext(), focusedLightBg, trackPaint.getColor()));\n'
+       '            arcPaint.setColor(ModPlCentrum.lukPierscienia(getContext(), arcPaint.getColor()));\n'
+       '        }\n')
+
+zmiana("ControlPanelOverlay.java", "pamięć: ikona kości w środku pierścienia zamiast liczby",
+       '            String pct = Math.round(progress * 100f) + "%";\n',
+       '            if (ModPlCentrum.ikonaWPierscieniu(this, canvas, focusedLightBg)) return;   // Mod PL\n'
+       '            String pct = Math.round(progress * 100f) + "%";\n')
+
+zmiana("ControlPanelOverlay.java", "pamięć: stan „43% zajęte” w układzie tvOS",
+       '    public static String memoryState(Context c) {\n'
+       '        ActivityManager am = c.getSystemService(ActivityManager.class);\n'
+       '        if (am == null) return "";\n',
+       '    public static String memoryState(Context c) {\n'
+       '        ActivityManager am = c.getSystemService(ActivityManager.class);\n'
+       '        if (am == null) return "";\n'
+       '        if (ModPlCentrum.uklad(c) != ModPlCentrum.ORYGINAL) {   // Mod PL: krótki stan, który mieści się w kapsule\n'
+       '            return Math.round(memoryUsed(c) * 100) + I18n.s(c, "% used", "% kullanımda");\n'
+       '        }\n')
+
+zmiana("ControlPanelOverlay.java", "pamięć: krótki wynik czyszczenia w kapsule (pełne zdanie zostaje w dymku)",
+       '                subTv.setText(msg);\n'
+       '                animateNextRefresh[0] = true;\n',
+       '                subTv.setText(ModPlCentrum.stanPoCzyszczeniu(c, freedMb, msg));   // Mod PL\n'
+       '                animateNextRefresh[0] = true;\n')
+
+zmiana("ControlPanelOverlay.java", "pamięć: kapsuła w naszym układzie tvOS",
+       '            RecentAppsOverlay.show(c);\n'
+       '            return true;\n'
+       '        });\n'
+       '\n'
+       '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n',
+       '            RecentAppsOverlay.show(c);\n'
+       '            return true;\n'
+       '        });\n'
+       '\n'
+       '        ModPlCentrum.dopasujPamiec(c, t, ring, titleTv, subTv, w, h, unit, ringSize);   // Mod PL\n'
+       '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n')
 
 zmiana("ControlPanelOverlay.java", "centrum sterowania: wyższy panel mieści się na ekranie także nad aplikacjami",
        '        plp.topMargin = dp(unit, 58);\n'
@@ -2018,6 +2121,27 @@ zmiana("MainActivity.java", "centrum sterowania: wyższy panel mieści się na e
        '        plp.rightMargin = dockOuter;\n',
        '        plp.topMargin = ModPlCentrum.gora(dp(58), plp.height, screenH, unit);   // Mod PL\n'
        '        plp.rightMargin = dockOuter;\n')
+
+# ---------------------------------------------------------------- wejścia TV na dekoderze operatora (od 2.3.0)
+# Oryginał 2.3.0 liczy jako wejście także systemowy tuner bez „/HW” w identyfikatorze. Na dekoderze Canal+ (nc+,
+# Skyworth) jedynym „wejściem” jest wtedy tuner DVB operatora, więc w doku pojawił się kafelek „Wejścia” i to na
+# pierwszym miejscu (pytanie użytkownika 1.12.2026: „czemu tam jako pierwszą aplikację mam Wejścia?”). Jak w 2.2.5:
+# bez gniazd przelotowych (HDMI, AV) i bez sprzętowego tunera telewizora lista wejść jest pusta, więc kafelka nie ma.
+# Telewizory z gniazdami HDMI zachowują usprawnienie autora (ich tuner też trafia na listę).
+zmiana("Inputs.java", "wejścia: dekoder operatora z samym tunerem DVB nie ma wejść",
+       '                : a.label.compareToIgnoreCase(b.label));\n'
+       '        // A plugged-in USB drive shows as its own source (opens the TV\'s file or media app).\n',
+       '                : a.label.compareToIgnoreCase(b.label));\n'
+       '        // Mod PL: sam tuner operatora (np. dekoder Canal+) bez gniazd HDMI/AV to nie telewizor z wejściami\n'
+       '        boolean modPlGniazda = false;\n'
+       '        for (Input x : out) {\n'
+       '            if (x.passthrough || (x.id != null && x.id.contains("/HW"))) {\n'
+       '                modPlGniazda = true;\n'
+       '                break;\n'
+       '            }\n'
+       '        }\n'
+       '        if (!modPlGniazda) out.clear();\n'
+       '        // A plugged-in USB drive shows as its own source (opens the TV\'s file or media app).\n')
 
 PLIKI_MODA = ["ModPlOkna.java", "ModPlOknaTv.java", "ModPlFokus.java", "ModPlGlosnosc.java", "ModPlPowloka.java", "ModPlEkstraklasa.java", "ModPlMecze.java", "ModPlAdb.java", "ModPlKafelki.java", "ModPlGole.java",
               "ModPlWygaszacz.java", "ModPlTapety.java", "ModPlDetektor.java", "ModPlDziennik.java", "ModPlListy.java", "ModPlCentrum.java"]

@@ -97,7 +97,7 @@
 0907|Burze
 0908|Wskazówka: rozmycia nie da się pokazać podczas odtwarzania wideo. Android nie potrafi rozmyć obrazu na żywo (a wideo z DRM nie da się przechwycić), więc film gra dalej za panelem, lekko przyciemniony.
 0909|Wskazówka: przytrzymaj OK na dowolnej aplikacji w doku, aby ją przenieść lub ukryć.
-0910|Dziś
+0910|Dzisiaj
 0911|Górna półka, siatka aplikacji w 6 kolumnach i własne tapety
 0912|Skrót pogody w prawym górnym rogu
 0913|Na czasie

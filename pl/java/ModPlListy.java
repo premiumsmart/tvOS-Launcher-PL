@@ -7,6 +7,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.widget.ScrollView;
 
 /**
  * Mod PL: wiersze list (ustawienia, kreator) jak w tvOS 27 — wybór użytkownika z 24.11.2026 (kanwa „Zaznaczenie
@@ -104,7 +105,31 @@ final class ModPlListy {
         ViewParent p = v.getParent();
         for (int i = 0; i < 3 && p instanceof ViewGroup; i++) {
             ((ViewGroup) p).setClipChildren(false);
+            if (p instanceof ScrollView) przytnijPionowo((ScrollView) p);
             p = p.getParent();
         }
+    }
+
+    /** Okna przewijania, które dostały już własny prostokąt przycinania (słabe odwołania, znikają razem z oknem). */
+    private static final java.util.Map<View, Boolean> PRZYCIETE = new java.util.WeakHashMap<>();
+
+    /**
+     * Lista w oknie przewijania: gdy rodzic okna przestaje przycinać, przewinięte wiersze wyjeżdżałyby nad okno,
+     * pod tytuł strony (błąd widoczny w ustawieniach do 2.2.5-pl2). Okno dostaje więc własny prostokąt przycinania:
+     * w pionie dokładnie swój obszar, w poziomie z zapasem na powiększony wiersz.
+     */
+    private static void przytnijPionowo(ScrollView okno) {
+        if (PRZYCIETE.put(okno, Boolean.TRUE) != null) return;
+        final int zapas = Math.round(okno.getResources().getDisplayMetrics().density * 48f);
+        if (okno.getWidth() > 0 && okno.getHeight() > 0) {
+            okno.setClipBounds(new Rect(-zapas, 0, okno.getWidth() + zapas, okno.getHeight()));
+        }
+        okno.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View w, int lewa, int gora, int prawa, int dol,
+                                       int staraLewa, int staraGora, int staraPrawa, int staryDol) {
+                w.setClipBounds(new Rect(-zapas, 0, (prawa - lewa) + zapas, dol - gora));
+            }
+        });
     }
 }
