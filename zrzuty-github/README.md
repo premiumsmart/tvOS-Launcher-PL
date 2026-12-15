@@ -1,6 +1,13 @@
 # Galeria tvOS Launcher PL
 
-33 obrazy WebP, każdy poniżej 400 KB, bez metadanych EXIF i XMP: 26 w `gotowe/` i 7 plansz tematycznych w `gotowe/prezentacja/`. Wszystkie mają 1600 px szerokości poza pionowym wycinkiem Centrum sterowania (`gotowe/centrum-pamiec.webp`, 610 px). Pełne zrzuty mają proporcje ekranu 16:9, a wycinki i detale proporcje pokazanego elementu.
+34 obrazy WebP, każdy poniżej 400 KB, bez metadanych EXIF i XMP: 27 w `gotowe/` i 7 plansz tematycznych w `gotowe/prezentacja/`. Wszystkie mają 1600 px szerokości poza pionowym wycinkiem Centrum sterowania (`gotowe/centrum-pamiec.webp`, 610 px). Pełne zrzuty mają proporcje ekranu 16:9, a wycinki i detale proporcje pokazanego elementu.
+
+## Od 2.5.0-pl
+
+| Plik | Zawartość |
+| --- | --- |
+| `gotowe/centrum-powiadomienia.webp` | Centrum sterowania 2.5.0-pl na rozmytym ekranie głównym z kolumną powiadomień (dwa SMS-y wysłane z konsoli emulatora na fikcyjne numery) |
+| `odznaki/wydania/pobierz-2.5.0-pl.png` | Przycisk „Pobierz APK” w opisie wydania 2.5.0-pl |
 
 ## Od 2.3.0-pl: baner, odznaki i Centrum sterowania
 

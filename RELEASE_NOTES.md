@@ -1,42 +1,37 @@
 ![tvOS Launcher PL](https://raw.githubusercontent.com/premiumsmart/tvOS-Launcher-PL/main/zrzuty-github/gotowe/baner.webp)
 
-<p align="center"><a href="https://github.com/premiumsmart/tvOS-Launcher-PL/releases/download/2.3.0-pl/tvOS-Launcher-PL.apk"><img src="https://raw.githubusercontent.com/premiumsmart/tvOS-Launcher-PL/main/zrzuty-github/odznaki/wydania/pobierz-2.3.0-pl.png" alt="Pobierz APK 2.3.0-pl" height="44"></a></p>
+<p align="center"><a href="https://github.com/premiumsmart/tvOS-Launcher-PL/releases/download/2.5.0-pl/tvOS-Launcher-PL.apk"><img src="https://raw.githubusercontent.com/premiumsmart/tvOS-Launcher-PL/main/zrzuty-github/odznaki/wydania/pobierz-2.5.0-pl.png" alt="Pobierz APK 2.5.0-pl" height="44"></a></p>
 
-Polska wersja [tvOS Launcher 2.3.0](https://github.com/techgenius1/tvOS-Launcher) od techgenius1 dla Android TV i Google TV z Androidem 7.0 lub nowszym.
+Polska wersja [tvOS Launcher 2.5.0](https://github.com/techgenius1/tvOS-Launcher) od techgenius1 dla Android TV i Google TV z Androidem 7.0 lub nowszym.
 
 > [!TIP]
 > **Masz 2.2.0-pl lub nowszy?** Launcher sam zaproponuje tę wersję w **Ustawienia → Aktualizacje**. Ustawienia zostają.
 
 ## ✨ Najważniejsze
 
-- 🟢 **Pamięć w Centrum sterowania**: zielony pierścień zajętości wokół ikony. OK porządkuje pamięć, a aplikacja na ekranie zostaje; przytrzymane OK otwiera ostatnie aplikacje.
-- 🔎 **Wyszukiwarka z zakładkami**: Wszystkie, Filmy i TV, YouTube i wyszukiwanie w aplikacjach, także nad inną aplikacją.
-- 🧱 **Dok w 1–3 rzędach**: aplikacje przenosisz także między rzędami.
-- ⚡ **Lżejszy w spoczynku**: ekran główny i usługa przycisków prawie nie zajmują procesora.
-- ⬇️ **Pewniejsze aktualizacje**: instalacja przez ADB, a bez ADB ręcznie, prosto z okna aktualizacji.
-- 🗣️ **Słowa jak w tvOS 27**: Wróć, Ponów, Położenie, Dzisiaj, „Porządkuję…”.
+- 🔔 **Powiadomienia w Centrum sterowania**: kolumna z powiadomieniami aplikacji po lewej stronie. Strzałka w lewo na zaznaczonym powiadomieniu je usuwa, a koło zębate otwiera listę aplikacji do ukrycia.
+- 🎵 **Odtwarzacz w Centrum**: gdy coś gra, pod pogodą pojawia się okładka, tytuł i przyciski: poprzedni, odtwórz lub wstrzymaj, następny.
+- 🔒 **Blokada aplikacji i PIN profilu**: 4-cyfrowy PIN na wybrane aplikacje (**Ustawienia → Aplikacje → Blokada aplikacji**) i opcjonalny PIN profilu po włączeniu telewizora i przy zmianie profilu.
+- 📱 **Okno „Aplikacje”**: wszystkie aplikacje w szklanym oknie, także nad inną aplikacją. Przypiszesz je do przycisku pilota w mapowaniu przycisków.
+- 🌫️ **Rozmyte tło pod Centrum i oknami**: ekran główny pod spodem się rozmywa, więc powiadomienia i okna są czytelne. Przezroczyste tło dalej wybierzesz w **Ustawienia → Centrum sterowania → Tło centrum sterowania**.
+- 🖼️ **Jakość tapet**: maksymalna rozdzielczość dla tapet z dysku i z internetu.
 
 ## 🧹 Porządki
 
-- Bez kafelków godzin modlitw, krykieta, notatek, kalendarza i czyszczenia pamięci (czyszczenie jest w Centrum sterowania).
-- „Teraz w kinach” jest domyślnie wyłączone: **Ustawienia → Wygląd i sceny → Ustawienia widżetów ekranu głównego**.
-- Kafelek „Wejścia” pokazuje się tylko tam, gdzie są gniazda HDMI albo AV, a nie na dekoderach z samym tunerem.
+- Bez widżetu wersetu biblijnego (po hiszpańsku), tak jak wcześniej bez godzin modlitw, krykieta, notatek i kalendarza.
+- Własne nazwy i ikony aplikacji widać też w ostatnich aplikacjach.
 
 ## 🛠️ Poprawki
 
-- Przewijane wiersze ustawień nie wjeżdżają już pod tytuł strony.
-- Napisy sklejane z nazwą miasta mają spację („Wygląda na Warszawa”).
-- W kafelku pogody w Centrum sterowania mieści się cała nazwa miasta.
-- Lista zmian w oknie aktualizacji jest czystym tekstem, bez znaczników obrazków i tabel.
+- Pilot i mapowanie przycisków nie zawieszają się już na części telewizorów po włączeniu albo wybudzeniu.
+- W Centrum sterowania strzałki w górę i w dół nie przeskakują rzędu czterech okrągłych przycisków.
+- Przy pięciu rzędach kapsuł, pogodzie i odtwarzaczu całe Centrum sterowania mieści się na ekranie.
 
-## 🧩 Zmiany oryginału 2.3.0 po polsku
+## 🧩 Zmiany oryginału 2.5.0 po polsku
 
-- ADB Wi-Fi z parowaniem kodem dla Androida 11 i nowszego (np. Chromecast z Google TV bez portu 5555).
-- Nowy aktualizator: instalacja przez ADB w trzech krokach, instalacja ręczna jako zapas, a po aktualizacji launcher sam wraca na ekran.
-- Wyszukiwarka nad innymi aplikacjami (z Centrum sterowania albo z mapowania przycisków).
-- Kafelek pamięci zsynchronizowany z ostatnimi aplikacjami.
-- Launcher pamięta ostatnio zaznaczony kafelek.
-- Mniejsze zużycie procesora, karty graficznej i pamięci na ekranie głównym.
+- Centrum sterowania jest wyśrodkowane w pionie, a strzałka w górę z pierwszego rzędu przenosi na sam dół.
+- Mniejsze zużycie pamięci i karty graficznej: obrazki okien są zwalniane zaraz po ich zamknięciu.
+- Poprawki uruchamiania przed odblokowaniem pamięci i usługi przycisków.
 
 ## 📥 Jak zainstalować
 
@@ -47,6 +42,6 @@ Polska wersja [tvOS Launcher 2.3.0](https://github.com/techgenius1/tvOS-Launcher
 | oryginał techgenius1 | Zapisz kopię ustawień (**Ustawienia → Informacje**), odinstaluj oryginał i zainstaluj ten APK. |
 | nic | Pobierz APK, przenieś go na telewizor, otwórz w menedżerze plików i przejdź polski kreator. |
 
-SHA-256: `e07bc2921a64a900f4adcdd152544f7feea7dd1badd393036e910a1f273b090d` (też w `SHA256SUMS.txt`).
+SHA-256: `53cea8a6c23b800493f03fe04c714a00fe71615949fbce71199f60f62c1727b1` (też w `SHA256SUMS.txt`).
 
 Autor oryginału: [techgenius1](https://github.com/techgenius1/tvOS-Launcher). Kod na licencji Apache-2.0 (`LICENSE.txt`); autorstwo, zmiany moda i biblioteki: `NOTICE.txt`.

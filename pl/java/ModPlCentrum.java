@@ -52,6 +52,62 @@ final class ModPlCentrum {
         return Math.round(unit * (uklad(c) == TVOS ? tvos : oryginal));
     }
 
+    private static final String KLUCZ_TLO_250 = "mod_pl_tlo_rozmyte_250";
+
+    /**
+     * Od 2.5.0-pl domyślne jest rozmyte tło Centrum sterowania (wariant C z kanwy, wybór użytkownika 15.12.2026): przy
+     * przezroczystym kolumna powiadomień oryginału 2.5.0 wchodziła na zegar, kafelki i dok, a przez okno „Aplikacje”
+     * prześwitywał ekran główny. Wcześniejsze wersje moda zapisywały „przezroczyste” (tak było też na boxie
+     * użytkownika), więc raz, przy pierwszym odczycie po aktualizacji, zmieniamy je na rozmyte. Kto potem wybierze
+     * przezroczyste w ustawieniach Centrum, zostaje przy nim.
+     */
+    static void tloOd250(android.content.SharedPreferences p) {
+        if (p == null || p.getBoolean(KLUCZ_TLO_250, false)) return;
+        android.content.SharedPreferences.Editor e = p.edit().putBoolean(KLUCZ_TLO_250, true);
+        if (ControlPanelOverlay.BG_MODE_TRANSPARENT.equals(p.getString("cp_bg_mode", null))) {
+            e.putString("cp_bg_mode", ControlPanelOverlay.BG_MODE_BLURRY);
+            ModPlDziennik.i("ModPlCentrum", "od 2.5.0-pl: tło Centrum z przezroczystego na rozmyte (jednorazowo)");
+        }
+        e.apply();
+    }
+
+    /**
+     * Sprawdza, czy przy bieżącym zestawie elementów (szczególnie 5 rzędów kapsuł + odtwarzacz mediów 1×4)
+     * domyślne wymiary „tvOS 27, większy” przekroczyłyby wysokość ekranu — wtedy lekko ściskamy pion.
+     */
+    static boolean ciasnyPion(Context c, int screenH, float unit) {
+        if (uklad(c) != TVOS_DUZY || screenH <= 0 || unit <= 0f) return false;
+        String[] kapsuly = {
+                ControlPanelOverlay.ITEM_WIFI, ControlPanelOverlay.ITEM_BLUETOOTH,
+                ControlPanelOverlay.ITEM_MEMORY, ControlPanelOverlay.ITEM_DND,
+                ControlPanelOverlay.ITEM_AUDIO, ControlPanelOverlay.ITEM_TIMER,
+                ControlPanelOverlay.ITEM_AMBIENT
+        };
+        int inne = 0;
+        for (String k : kapsuly) {
+            if (ControlPanelOverlay.isItemEnabled(c, k)) inne++;
+        }
+        boolean zasilanie = ControlPanelOverlay.isItemEnabled(c, ControlPanelOverlay.ITEM_POWER);
+        int rzedyKapsul = rzedy(zasilanie, inne);
+        boolean maMale = ControlPanelOverlay.isItemEnabled(c, ControlPanelOverlay.ITEM_INPUTS)
+                || ControlPanelOverlay.isItemEnabled(c, ControlPanelOverlay.ITEM_MAPPER)
+                || ControlPanelOverlay.isItemEnabled(c, ControlPanelOverlay.ITEM_SETTINGS)
+                || ControlPanelOverlay.isItemEnabled(c, ControlPanelOverlay.ITEM_SEARCH)
+                || (inne == 0 && !zasilanie);
+        boolean maPogode = ControlPanelOverlay.isItemEnabled(c, ControlPanelOverlay.ITEM_WEATHER_PANEL);
+        boolean maMedia = ControlPanelOverlay.isItemEnabled(c, ControlPanelOverlay.ITEM_MEDIA_CONTROLS);
+        float calosc = rzedyKapsul * (56f + 11f)
+                + (maMale ? 65f : (rzedyKapsul > 0 ? -11f : 0f))
+                + (maPogode ? (11f + 66f) : 0f)
+                + (maMedia ? (11f + 62f) : 0f);
+        return Math.round(unit * (calosc + 24f)) > screenH;
+    }
+
+    static int wymiarPion(Context c, float unit, boolean ciasny, float oryginal, float ciasnyDuzy, float tvos) {
+        if (uklad(c) == TVOS) return Math.round(unit * tvos);
+        return Math.round(unit * (ciasny && uklad(c) == TVOS_DUZY ? ciasnyDuzy : oryginal));
+    }
+
     /** Kolejność kapsuł jak w tvOS: Wi-Fi i „Nie przeszkadzać” przy kaflu zasilania, potem dźwięk i usypianie. */
     static int kolejnosc(String znak) {
         if ("wifi".equals(znak)) return 0;
@@ -251,6 +307,32 @@ final class ModPlCentrum {
         int zapas = Math.round(unit * 12f);
         if (wysokoscPanelu <= 0 || domyslna + wysokoscPanelu + zapas <= wysokoscEkranu) return domyslna;
         return Math.max(Math.round(unit * 8f), wysokoscEkranu - wysokoscPanelu - zapas);
+    }
+
+    /**
+     * Ocena kandydata przy ruchu pionowym w Centrum sterowania. Gdy szeroki kafel (samotna kapsuła lub pogoda)
+     * zachodzi poziomo na mniejsze kafelki (4 kółka, przyciski mediów), liczymy odchylenie od przedziału poziomego
+     * zamiast od samego środka, żeby nie przeskakiwać rzędu kółek.
+     */
+    static float ocenaPionowa(View cur, float curCx, View v, float vCx, float main, float cross) {
+        float aHalf = cur.getWidth() * cur.getScaleX() / 2f;
+        float bHalf = v.getWidth() * v.getScaleX() / 2f;
+        float aL = curCx - aHalf, aR = curCx + aHalf, bL = vCx - bHalf, bR = vCx + bHalf;
+        if (Math.min(aR, bR) > Math.max(aL, bL)) {
+            float gap = Math.max(0f, Math.max(aL - vCx, vCx - aR));
+            float gap2 = Math.max(0f, Math.max(bL - curCx, curCx - bR));
+            return main + Math.min(gap, gap2) * 2.2f + Math.abs(cross) * 0.08f;
+        }
+        return main + Math.abs(cross) * 2.2f;
+    }
+
+    static float ocenaRuchu(View cur, int[] a, View v, int[] b, int keyCode, float main, float cross) {
+        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
+                || keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+            return ocenaPionowa(cur, a[0] + cur.getWidth() * cur.getScaleX() / 2f,
+                    v, b[0] + v.getWidth() * v.getScaleX() / 2f, main, cross);
+        }
+        return main + Math.abs(cross) * 2.2f;
     }
 
     /**

@@ -107,3 +107,15 @@ zamien:auto-parowanie|automatyczne parowanie
 zamien:przyznawanie|nadawanie
 zamien:przyznane|nadane
 zamien:Przyznaj|Nadaj
+
+# --- nowe teksty 2.5.0: spójne słownictwo moda („dok”, „Centrum sterowania”, „Wyłącz zasilanie”, bez „Reddit”)
+en:text_wallpaper_quality_hint|Maximum keeps original local and internet wallpapers uncompressed and renders Night Scenes, Lock Screen, and the clock in ARGB_8888 at full native resolution. Uses more RAM on 1 GB TV boxes.
+text_wallpaper_quality_hint|Maksymalna zachowuje oryginalne tapety z dysku i z internetu bez kompresji, a Nocne sceny, ekran blokady i zegar rysuje w pełnej rozdzielczości. Na urządzeniach z 1 GB RAM zużywa więcej pamięci.
+text_classic_dock_style|Styl doku
+settings_notif_hidden_apps_info|Wybierz aplikacje do ukrycia w panelu powiadomień Centrum sterowania.
+cp_power_mode_shutdown|Wyłącz zasilanie
+bm_power_off_shutdown|Wyłącz zasilanie
+cp_power_mode_reboot|Uruchom ponownie
+bm_reboot_device|Uruchom ponownie
+notifications_access_desc|Zezwól na dostęp do powiadomień, aby przeglądać je i zarządzać nimi tutaj.
+setup_profile_pin_set|Ustawiono 4-cyfrowy PIN · OK, aby zmienić lub usunąć

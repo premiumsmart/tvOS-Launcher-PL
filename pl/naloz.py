@@ -166,10 +166,7 @@ zmiana("HomeDashboard.java", "Polska na liście krajów",
 
 # (kraj PL dla języka polskiego ma od 2.2.5 sam oryginał: defaultCountryForUiLang)
 
-zmiana("HomeDashboard.java", "widżet godzin modlitw domyślnie wyłączony",
-       '        return prefs(c).getBoolean(KEY_W_PRAYER, true);\n',
-       '        return prefs(c).getBoolean(KEY_W_PRAYER, false);\n')
-
+# Od 2.5.0 godzina modlitw jest domyślnie wyłączona w oryginale (zobacz niżej: całkiem usunięta).
 # Od 2.2.0 oryginał ma jeszcze krykiet, wiadomości (angielskie źródła) i „Top Movies & Series” (angielskie
 # tytuły; po polsku mamy „Najczęściej oglądane” z JustWatch). Domyślnie wyłączone, włącza się je w ustawieniach.
 zmiana("HomeDashboard.java", "widżet krykieta domyślnie wyłączony",
@@ -188,6 +185,8 @@ zmiana("HomeDashboard.java", "widżet Top Movies & Series domyślnie wyłączony
 # u nas znacznik się zapisuje, ale niczego nie włącza.
 zmiana("HomeDashboard.java", "bez wymuszonego włączenia nowych widżetów",
        '                    .putBoolean(KEY_ALL_DEFAULT_V2, true)\n'
+       '                    .putBoolean(KEY_W_BIBLE, false)\n'
+       '                    .putBoolean(KEY_W_PRAYER, false)\n'
        '                    .putBoolean(KEY_W_CRICKET, true)\n'
        '                    .putBoolean(KEY_W_NEWS, true)\n'
        '                    .putBoolean(KEY_W_TOP_MEDIA, true)\n'
@@ -1127,8 +1126,8 @@ zmiana('SettingsActivity.java', 'ustawienia: komunikat trybu stałego ADB',
 # brzmienie polskie i angielskie ustawia pl_zasoby.txt (sekcja „tapety z internetu”).
 
 zmiana('CustomMedia.java', 'tapety: adresy z tematów wygaszacza, Reddit tylko awaryjnie',
-       '    private static List<String> fetchRedditImageUrls(Context c, String scope) {\n        List<String> urls = new ArrayList<>();\n',
-       '    /** Mod PL: po zmianie tematów tapet następna tapeta ma pochodzić już z nowej listy. */\n    static void wyczyscTalieTapet(String scope) {\n        synchronized (redditUrlDeckMap) {\n            redditUrlDeckMap.remove(scope);\n            redditDeckIdxMap.remove(scope);\n        }\n    }\n\n    private static List<String> fetchRedditImageUrls(Context c, String scope) {\n        List<String> modPl = ModPlWygaszacz.adresyTapet(c, scope);   // Mod PL: tematy jak w wygaszaczu\n        if (!modPl.isEmpty()) return ModPlTapety.bezOdrzuconych(c, scope, modPl);\n        List<String> urls = new ArrayList<>();\n')
+       '    private static List<String> fetchRedditImageUrls(Context c, String scope) {\n        java.util.LinkedHashSet<String> dedup = new java.util.LinkedHashSet<>();\n',
+       '    /** Mod PL: po zmianie tematów tapet następna tapeta ma pochodzić już z nowej listy. */\n    static void wyczyscTalieTapet(String scope) {\n        synchronized (redditUrlDeckMap) {\n            redditUrlDeckMap.remove(scope);\n            redditDeckIdxMap.remove(scope);\n            redditLastUrlMap.remove(scope);\n        }\n    }\n\n    private static List<String> fetchRedditImageUrls(Context c, String scope) {\n        List<String> modPl = ModPlWygaszacz.adresyTapet(c, scope);   // Mod PL: tematy jak w wygaszaczu\n        if (!modPl.isEmpty()) return ModPlTapety.bezOdrzuconych(c, scope, modPl);\n        java.util.LinkedHashSet<String> dedup = new java.util.LinkedHashSet<>();\n')
 
 zmiana('SettingsActivity.java', 'tapety: tematy zdjęć zamiast listy subredditów',
        '            row("＋  " + I18n.resourceString(SettingsActivity.this, R.string.text_add_custom_subreddit),\n'
@@ -1194,7 +1193,7 @@ zmiana('SettingsActivity.java', 'tapety: tematy zdjęć zamiast listy subreddit�
 # „kolor napisów nad zegarem … też musi się dostosować”, tapety z internetu domyślnie i pierwsze w kreatorze.
 
 zmiana('CustomMedia.java', 'tapety z internetu: szukanie do skutku (nowe listy adresów), bo część tapet odpada',
-       'while (deck != null && idx < deck.size() && attempts < 8) {',
+       'while (deck != null && idx < deck.size() && attempts < 10) {',
        'long modStart = android.os.SystemClock.uptimeMillis();   // Mod PL: szukamy, aż coś będzie pasować pod zegar\n'
        '                while (downloaded == null && attempts < ModPlTapety.PROB\n'
        '                        && android.os.SystemClock.uptimeMillis() - modStart < ModPlTapety.CZAS_SZUKANIA) {\n'
@@ -1211,8 +1210,12 @@ zmiana('CustomMedia.java', 'tapety z internetu: szukanie do skutku (nowe listy a
        '                    }')
 
 zmiana('CustomMedia.java', 'tapety z internetu: tylko takie, za którymi zegar się schowa',
-       '                    downloaded = downloadWallpaperUrl(imgUrl);\n',
-       '                    downloaded = ModPlTapety.sprawdz(appCtx, scope, imgUrl, downloadWallpaperUrl(imgUrl));\n')
+       '                        downloaded = candidateBmp;\n'
+       '                        winningUrl = imgUrl;\n',
+       '                        candidateBmp = ModPlTapety.sprawdz(appCtx, scope, imgUrl, candidateBmp);   // Mod PL\n'
+       '                        if (candidateBmp == null) continue;\n'
+       '                        downloaded = candidateBmp;\n'
+       '                        winningUrl = imgUrl;\n')
 
 zmiana('CustomMedia.java', 'tapety z internetu: sprawdzona tapeta jest już wykadrowana',
        'Bitmap cropped = scaleCenterCropOrFit(downloaded, 1920, 1080, true);',
@@ -1287,8 +1290,8 @@ zmiana('Scenes.java', 'własna tapeta, za którą chowa się zegar: szkło cyfr 
        '        private static void bakeLoadedGlassFromBg(LoadedScene ls, boolean darkClock) {\n            if (!darkClock && ModPlTapety.chowa(ls.bg)) {\n                // Mod PL: zegar chowa się za tą tapetą, więc szkło i styl cyfr są jak we wbudowanych scenach\n                // (cień, obwódka i rozmyta tapeta w cyfrach zamiast przyciemnianego szkła doku)\n                Bitmap modKadr = ModPlTapety.kadr480(ls.bg);\n                // szkło jak w scenach autora (rozmycie, jasność 1,3, kolory 1,15): wybór użytkownika z kanwy 12.11.2026\n                Bitmap modMala = ModPlTapety.szkloAutora(modKadr);\n                if (!modKadr.isRecycled()) modKadr.recycle();\n                ls.glassBaked = bakeGlassTexture(modMala, false, false);\n                ls.glassShader = new BitmapShader(ls.glassBaked, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);\n                if (!modMala.isRecycled()) modMala.recycle();\n                ls.dockGlass = false;\n                return;\n            }\n')
 
 zmiana('CustomMedia.java', 'tapety z internetu: zdjęcia z listy awaryjnej też muszą pasować pod zegar',
-       '                        downloaded = downloadWallpaperUrl(fallbackUrls.get(i));\n',
-       '                        downloaded = ModPlTapety.sprawdz(appCtx, scope, fallbackUrls.get(i), downloadWallpaperUrl(fallbackUrls.get(i)));\n')
+       '                        downloaded = decodeDownloadedWallpaperBytes(appCtx, rawBytes);\n',
+       '                        downloaded = ModPlTapety.sprawdz(appCtx, scope, fallbackUrls.get(i), decodeDownloadedWallpaperBytes(appCtx, rawBytes));\n')
 
 zmiana('CustomMedia.java', 'tapety z internetu: nic nie pasowało pod zegar, zostaje obecna tapeta',
        '                    });\n                }\n            } catch (Throwable ignored) {\n            } finally {\n                synchronized (redditFetchingMap) {\n                    redditFetchingMap.put(scope, false);\n',
@@ -1353,8 +1356,8 @@ zmiana('Scenes.java', 'kreator: przełączenie sceny przy tapetach z internetu n
        '        // Mod PL: przełączamy zapisaną listę scen. getEnabledSceneIds przy włączonej własnej tapecie zwraca tylko ją\n        // („reddit_wall”), więc przełączenie sceny w kreatorze zapisywało listę od nowa i gubiło pozostałe sceny.\n        List<String> enabled = new ArrayList<>(getEnabledSceneIdsRaw(c));\n        if (enabled.contains(id)) {\n            if (enabled.size() <= 1) return false;\n')
 
 zmiana('CustomMedia.java', 'tapety z internetu: dołączona ulubiona z pamięci podręcznej zachowuje ręczne ustawienie zegara',
-       '                Bitmap disk = decodeBitmapFromFile(f, Math.max(1280, reqW), Math.max(720, reqH));\n',
-       '                Bitmap disk = decodeBitmapFromFile(f, Math.max(1280, reqW), Math.max(720, reqH));\n                ModPlTapety.oznacz(c, scope, disk);   // Mod PL: dołączona ulubiona (np. RS7) zachowuje ręczne ustawienie\n')
+       '                Bitmap disk = decodeBitmapFromFile(source, targetW, targetH);\n',
+       '                Bitmap disk = decodeBitmapFromFile(source, targetW, targetH);\n                ModPlTapety.oznacz(c, scope, disk);   // Mod PL: dołączona ulubiona (np. RS7) zachowuje ręczne ustawienie\n')
 
 # ---------------------------------------------------------------- nowe widżety oryginału 2.2.0 w naszym stylu (17.11.2026)
 # Użytkownik: „te widgety co doszły nowe to musisz je zrobić tak jak są mecze i najczęściej oglądane”.
@@ -1370,14 +1373,22 @@ zmiana("HomeDashboard.java", "widżet krykieta usunięty",
        '        return prefs(c).getBoolean(KEY_W_CRICKET, false);\n',
        '        return false;\n')
 
-# Od 2.3.0 oryginał ma jeszcze kafelki „Teraz w kinach”, „Wspólne notatki”, „Kalendarz” i „Czyszczenie pamięci”.
-# Decyzja użytkownika z 1.12.2026: notatki, kalendarz i czyszczenie pamięci „to niepotrzebne” (pamięć czyści się
-# z Centrum sterowania), więc wylatują razem z krykietem. „Teraz w kinach” zostaje do włączenia w ustawieniach,
+# Od 2.3.0 oryginał ma jeszcze kafelki „Teraz w kinach”, „Wspólne notatki”, „Kalendarz” i „Czyszczenie pamięci”,
+# a od 2.5.0 „Werset biblijny dnia”. Decyzja użytkownika (1.12 i 14.12.2026): notatki, kalendarz, czyszczenie pamięci
+# oraz werset biblijny wylatują razem z krykietem. „Teraz w kinach” zostaje do włączenia w ustawieniach,
 # domyślnie wyłączony, dopóki nie dostanie okna w naszym stylu.
-zmiana("HomeDashboard.java", "ustawienia: bez przełączników krykieta, notatek, kalendarza i czyszczenia pamięci",
+zmiana("HomeDashboard.java", "ustawienia: bez przełączników krykieta, notatek, kalendarza, czyszczenia pamięci i wersetu biblijnego",
        '        WIDGET_CRICKET, WIDGET_NEWS, WIDGET_TOP_MEDIA, WIDGET_CINEMAS,\n'
-       '        WIDGET_NOTES, WIDGET_CALENDAR, WIDGET_CLEANUP\n',
+       '        WIDGET_NOTES, WIDGET_CALENDAR, WIDGET_CLEANUP, WIDGET_BIBLE\n',
        '        WIDGET_NEWS, WIDGET_TOP_MEDIA, WIDGET_CINEMAS\n')
+
+zmiana("HomeDashboard.java", "widżet wersetu biblijnego usunięty",
+       '    public static boolean isWidgetBibleEnabled(Context c) {\n'
+       '        return prefs(c).getBoolean(KEY_W_BIBLE, false);\n'
+       '    }\n',
+       '    public static boolean isWidgetBibleEnabled(Context c) {\n'
+       '        return false;\n'
+       '    }\n')
 
 zmiana("HomeDashboard.java", "widżet notatek usunięty",
        '        return prefs(c).getBoolean(KEY_W_NOTES, true);\n',
@@ -1418,13 +1429,16 @@ zmiana("Weather.java", "bez pobierania godzin modlitw przy zmianie miasta pogody
 # Od 2.2.5 oryginał wczytuje zdjęcia scen i rysuje kadr ekranu głównego w RGB_565 zamiast ARGB_8888 (mniej pamięci).
 # U nas zostają pełne kolory jak w 2.2.0 (ModPlTapety.PELNE_KOLORY): nocne niebo i szkło cyfr bez pasów.
 zmiana("Scenes.java", "sceny w pełnych kolorach: zdjęcia",
-       '            opts.inPreferredConfig = isOpaqueBg ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;\n',
-       '            opts.inPreferredConfig = (isOpaqueBg && !ModPlTapety.PELNE_KOLORY)\n'
+       '            opts.inPreferredConfig = (isOpaqueBg && !maxRes) ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;\n',
+       '            opts.inPreferredConfig = (isOpaqueBg && !maxRes && !ModPlTapety.PELNE_KOLORY)\n'
        '                    ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;\n')
 
 zmiana("Scenes.java", "sceny w pełnych kolorach: rysowany kadr",
-       '            return classicClockOnlyMode ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;\n',
-       '            return (classicClockOnlyMode || ModPlTapety.PELNE_KOLORY) ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;\n')
+       '            return (classicClockOnlyMode || CustomMedia.isMaxResolutionWallpaperEnabled(getContext()))\n'
+       '                    ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;\n',
+       '            return (classicClockOnlyMode || ModPlTapety.PELNE_KOLORY\n'
+       '                    || CustomMedia.isMaxResolutionWallpaperEnabled(getContext()))\n'
+       '                    ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;\n')
 
 # Od 2.2.5 własna scena może mieć ręcznie wgraną warstwę pierwszego planu (PNG), za którą chowa się zegar.
 # Decyzja użytkownika z 23.11.2026: tej funkcji nie pokazujemy (ModPlKafelki.WARSTWA_PNG).
@@ -1817,8 +1831,10 @@ zmiana("PowerService.java", "wskaźnik głośności: pasek systemu wraca przy za
 # systemu przez ADB launchera i słuchamy rozgłoszeń zmiany głośności (zob. ModPlGlosnosc.start).
 zmiana("PowerService.java", "wskaźnik głośności: start razem z usługą",
        '        instance = this;\n'
+       '        LocalAdb.onAccessibilityServiceConnected();\n'
        '        serviceConnectedElapsedMs = SystemClock.elapsedRealtime();\n',
        '        instance = this;\n'
+       '        LocalAdb.onAccessibilityServiceConnected();\n'
        '        serviceConnectedElapsedMs = SystemClock.elapsedRealtime();\n'
        '        ModPlGlosnosc.start(this);   // Mod PL: własny wskaźnik głośności\n')
 
@@ -1987,10 +2003,19 @@ zmiana("ControlPanelOverlay.java", "centrum sterowania: wymiary kapsuł jak w tv
        '        int gap = dp(unit, 11);\n'
        '        int cap = dp(unit, 56);\n'
        '        int small = (2 * col + gap - 3 * gap) / 4;\n',
+       '        boolean modCiasny = ModPlCentrum.ciasnyPion(c, screenH, unit);\n'
        '        int col = ModPlCentrum.wymiar(c, unit, 141f, 102.5f);   // Mod PL: w układzie tvOS 27 wymiary Apple\n'
-       '        int gap = ModPlCentrum.wymiar(c, unit, 11f, 8.5f);\n'
-       '        int cap = ModPlCentrum.wymiar(c, unit, 56f, 47f);\n'
+       '        int gap = ModPlCentrum.wymiarPion(c, unit, modCiasny, 11f, 9f, 8.5f);\n'
+       '        int cap = ModPlCentrum.wymiarPion(c, unit, modCiasny, 56f, 50f, 47f);\n'
        '        int small = (2 * col + gap - 3 * gap) / 4;\n')
+
+zmiana("ControlPanelOverlay.java", "centrum sterowania: wysokość mediów i pogody przy ciasnym ekranie",
+       '        final int mediaH = dp(unit, 62);\n',
+       '        final int mediaH = ModPlCentrum.wymiarPion(c, unit, modCiasny, 62f, 58f, 62f);   // Mod PL\n')
+
+zmiana("ControlPanelOverlay.java", "centrum sterowania: wysokość pogody przy ciasnym ekranie",
+       '            int weatherH = dp(unit, 66);\n',
+       '            int weatherH = ModPlCentrum.wymiarPion(c, unit, modCiasny, 66f, 62f, 66f);   // Mod PL\n')
 
 zmiana("ControlPanelOverlay.java", "centrum sterowania: duży kafel zasilania i kolejność kapsuł jak w tvOS",
        '        for (int i = 0; i < capsules.size(); i++) {\n'
@@ -2002,7 +2027,7 @@ zmiana("ControlPanelOverlay.java", "centrum sterowania: duży kafel zasilania i 
        '            View tile = cs.isMemory\n'
        '                    ? makeMemoryRingTile(c, panel, x, y, col, cap, unit, screenW, screenH, glassSource)\n'
        '                    : makeTile(c, panel, x, y, col, cap, unit, screenW, screenH, glassSource,\n'
-       '                            cs.glyph, cs.title, cs.status, cs.click);\n'
+       '                            cs.glyph, cs.title, cs.status, cs.click, cs.longClick);\n'
        '            outCells.add(tile);\n'
        '        }\n'
        '\n'
@@ -2037,7 +2062,7 @@ zmiana("ControlPanelOverlay.java", "centrum sterowania: duży kafel zasilania i 
        '            View tile = cs.isMemory\n'
        '                    ? makeMemoryRingTile(c, panel, x, y, tw, th, unit, screenW, screenH, glassSource)\n'
        '                    : makeTile(c, panel, x, y, tw, th, unit, screenW, screenH, glassSource,\n'
-       '                            cs.glyph, cs.title, cs.status, cs.click);\n'
+       '                            cs.glyph, cs.title, cs.status, cs.click, cs.longClick);\n'
        '            outCells.add(tile);\n'
        '        }\n'
        '\n'
@@ -2074,19 +2099,23 @@ zmiana("ControlPanelOverlay.java", "centrum sterowania: ciemne ikony zasilania i
        '                : 0xFF111114, 0xFF111114);   // Mod PL\n')
 
 zmiana("ControlPanelOverlay.java", "centrum sterowania: nazwy w dwóch liniach i duży kafel zasilania",
-       '            if (subRef != null && status != null) subRef.setText(status.get());\n'
-       '        });\n'
+       '        if (longClick != null) {\n'
+       '            t.setLongClickable(true);\n'
+       '            t.setOnLongClickListener(longClick);\n'
+       '        }\n'
        '\n'
        '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n',
-       '            if (subRef != null && status != null) subRef.setText(status.get());\n'
-       '        });\n'
+       '        if (longClick != null) {\n'
+       '            t.setLongClickable(true);\n'
+       '            t.setOnLongClickListener(longClick);\n'
+       '        }\n'
        '\n'
        '        ModPlCentrum.dopasuj(c, t, gi, titleRef[0], subRef, w, h, unit, gs);   // Mod PL\n'
        '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n')
 
-zmiana("ControlPanelOverlay.java", "centrum sterowania: róg kafla pogody jak dużego kafla",
+zmiana("ControlPanelOverlay.java", "centrum sterowania: róg kafla pogody i odtwarzacza jak dużego kafla",
        '        float radius = dp(unit, 18);\n',
-       '        float radius = ModPlCentrum.promienPogody(c, dp(unit, 18), unit, h);   // Mod PL\n')
+       '        float radius = ModPlCentrum.promienPogody(c, dp(unit, 18), unit, h);   // Mod PL\n', ile=2)
 
 # Kafelek pogody w Centrum sterowania: w węższych układach tvOS 27 „0° · Warszawa” było ucinane do „0° · Warsz…”
 # (zrzut z emulatora 1.12.2026). Napis zmniejsza czcionkę, żeby zmieścić całość, i dopiero potem ucina.
@@ -2155,23 +2184,44 @@ zmiana("ControlPanelOverlay.java", "pamięć: kapsuła w naszym układzie tvOS",
        '        ModPlCentrum.dopasujPamiec(c, t, ring, titleTv, subTv, w, h, unit, ringSize);   // Mod PL\n'
        '        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);\n')
 
-zmiana("ControlPanelOverlay.java", "centrum sterowania: wyższy panel mieści się na ekranie także nad aplikacjami",
-       '        plp.topMargin = dp(unit, 58);\n'
-       '        plp.rightMargin = dp(unit, 24);\n',
-       '        plp.topMargin = ModPlCentrum.gora(dp(unit, 58), plp.height, screenH, unit);   // Mod PL\n'
-       '        plp.rightMargin = dp(unit, 24);\n')
-
-# W tvOS centrum sterowania leży na widocznej treści, bez rozmywania ekranu: domyślne tło to „Przezroczyste”
-# (wybór użytkownika 24.11.2026 razem z układem A); kto przełączył tło sam, zachowuje swoje ustawienie.
-zmiana("ControlPanelOverlay.java", "centrum sterowania: domyślnie tło przezroczyste jak w tvOS",
+# Do 2.3.0-pl domyślne tło Centrum było „Przezroczyste” (wybór użytkownika 24.11.2026 razem z układem A). Od 2.5.0
+# oryginał ma w Centrum kolumnę powiadomień, która przy przezroczystym tle wchodziła na zegar, kafelki i dok, więc
+# użytkownik wybrał 15.12.2026 na kanwie wariant C: domyślne tło oryginału „Rozmyte” (łatka usunięta; kanwa
+# https://claude.ai/artifact/Bfz4EuPJuK2B2MEc3XJFQB). Starsze wersje moda zapisywały „przezroczyste” (tak było na
+# boxie użytkownika), więc 2.5.0-pl raz zmienia je na rozmyte; późniejszy wybór w ustawieniach zostaje.
+zmiana("ControlPanelOverlay.java", "centrum sterowania: od 2.5.0-pl jednorazowo rozmyte tło",
+       '        if (c == null) return BG_MODE_BLURRY;\n'
        '        String m = cpPrefs(c).getString("cp_bg_mode", BG_MODE_BLURRY);\n',
-       '        String m = cpPrefs(c).getString("cp_bg_mode", BG_MODE_TRANSPARENT);   // Mod PL\n')
+       '        if (c == null) return BG_MODE_BLURRY;\n'
+       '        ModPlCentrum.tloOd250(cpPrefs(c));   // Mod PL\n'
+       '        String m = cpPrefs(c).getString("cp_bg_mode", BG_MODE_BLURRY);\n')
 
-zmiana("MainActivity.java", "centrum sterowania: wyższy panel mieści się na ekranie głównym",
-       '        plp.topMargin = dp(58);\n'
-       '        plp.rightMargin = dockOuter;\n',
-       '        plp.topMargin = ModPlCentrum.gora(dp(58), plp.height, screenH, unit);   // Mod PL\n'
-       '        plp.rightMargin = dockOuter;\n')
+zmiana("MainActivity.java", "centrum sterowania: nawigacja przez szerokie kapsuły nie przeskakuje kółek",
+       '            if (main <= dp(4)) continue;\n'
+       '            float score = main + Math.abs(cross) * 2.2f;\n',
+       '            if (main <= dp(4)) continue;\n'
+       '            float score = controlCenterOpen\n'
+       '                    ? ModPlCentrum.ocenaRuchu(cur, a, v, b, keyCode, main, cross)\n'
+       '                    : (main + Math.abs(cross) * 2.2f);\n')
+
+zmiana("ControlPanelOverlay.java", "centrum sterowania: nawigacja nad aplikacjami nie przeskakuje kółek",
+       '            if (main <= 8) continue;\n'
+       '            float score = main + Math.abs(cross) * 2.2f;\n',
+       '            if (main <= 8) continue;\n'
+       '            float score = ModPlCentrum.ocenaRuchu(cur, a, v, b, keyCode, main, cross);\n')
+
+zmiana("NotificationsPanel.java", "centrum sterowania: nawigacja z panelem powiadomień nie przeskakuje kółek",
+       '            if (main <= dp(8)) continue;\n'
+       '            float score = main + Math.abs(cross) * 2.2f;\n',
+       '            if (main <= dp(8)) continue;\n'
+       '            float score = ModPlCentrum.ocenaPionowa(cur, curC[0], v, vc[0], main, cross);\n')
+
+zmiana("AllAppsOverlay.java", "wszystkie aplikacje: bez systemowego podświetlenia fokusu na kafelku",
+       '                cell.setClipChildren(false);\n'
+       '                cell.setClipToPadding(false);\n',
+       '                cell.setClipChildren(false);\n'
+       '                cell.setClipToPadding(false);\n'
+       '                if (android.os.Build.VERSION.SDK_INT >= 26) cell.setDefaultFocusHighlightEnabled(false);\n')
 
 # ---------------------------------------------------------------- wejścia TV na dekoderze operatora (od 2.3.0)
 # Oryginał 2.3.0 liczy jako wejście także systemowy tuner bez „/HW” w identyfikatorze. Na dekoderze Canal+ (nc+,
@@ -2193,6 +2243,18 @@ zmiana("Inputs.java", "wejścia: dekoder operatora z samym tunerem DVB nie ma we
        '        }\n'
        '        if (!modPlGniazda) out.clear();\n'
        '        // A plugged-in USB drive shows as its own source (opens the TV\'s file or media app).\n')
+
+# Okno „Aplikacje” przy rozmytym tle (domyślnym od 2.5.0-pl): oryginał tylko przyciemniał ekran główny pod oknem
+# (0x66), więc przez brzegi karty widać było zegar, kafelki i dok. Wariant C z kanwy (wybór użytkownika 15.12.2026):
+# rozmyty ekran główny pod spodem, tak samo jak pod Centrum sterowania (addBlurredBackdrop z przyciemnieniem 50%).
+zmiana("AllAppsOverlay.java", "okno Aplikacje: rozmyty ekran pod oknem przy rozmytym tle",
+       '        FrameLayout layer = createLayer(act, false);\n'
+       '        View shade = new View(act);\n'
+       '        shade.setBackgroundColor(blurryMode ? 0x66000000 : 0x36000000);\n',
+       '        FrameLayout layer = createLayer(act, false);\n'
+       '        if (blurryMode) act.addBlurredBackdrop(layer, 0x80000000);   // Mod PL: jak pod Centrum sterowania\n'
+       '        View shade = new View(act);\n'
+       '        shade.setBackgroundColor(blurryMode ? 0x66000000 : 0x36000000);\n')
 
 PLIKI_MODA = ["ModPlOkna.java", "ModPlOknaTv.java", "ModPlFokus.java", "ModPlGlosnosc.java", "ModPlPowloka.java", "ModPlEkstraklasa.java", "ModPlMecze.java", "ModPlAdb.java", "ModPlKafelki.java", "ModPlGole.java",
               "ModPlWygaszacz.java", "ModPlTapety.java", "ModPlDetektor.java", "ModPlDziennik.java", "ModPlListy.java", "ModPlCentrum.java"]

@@ -4,43 +4,33 @@
 
 <br>
 
-<a href="https://github.com/premiumsmart/tvOS-Launcher-PL/releases/latest/download/tvOS-Launcher-PL.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="zrzuty-github/odznaki/pobierz-ciemny.png"><img src="zrzuty-github/odznaki/pobierz-jasny.png" alt="Pobierz APK 2.3.0-pl" height="44"></picture></a>
+<a href="https://github.com/premiumsmart/tvOS-Launcher-PL/releases/latest/download/tvOS-Launcher-PL.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="zrzuty-github/odznaki/pobierz-ciemny.png"><img src="zrzuty-github/odznaki/pobierz-jasny.png" alt="Pobierz APK 2.5.0-pl" height="44"></picture></a>
 
-<a href="https://github.com/premiumsmart/tvOS-Launcher-PL/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="zrzuty-github/odznaki/wydanie-ciemny.png"><img src="zrzuty-github/odznaki/wydanie-jasny.png" alt="Wydanie 2.3.0-pl" height="30"></picture></a>
+<a href="https://github.com/premiumsmart/tvOS-Launcher-PL/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="zrzuty-github/odznaki/wydanie-ciemny.png"><img src="zrzuty-github/odznaki/wydanie-jasny.png" alt="Wydanie 2.5.0-pl" height="30"></picture></a>
 <picture><source media="(prefers-color-scheme: dark)" srcset="zrzuty-github/odznaki/android-ciemny.png"><img src="zrzuty-github/odznaki/android-jasny.png" alt="Android TV 7.0+" height="30"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="zrzuty-github/odznaki/polski-ciemny.png"><img src="zrzuty-github/odznaki/polski-jasny.png" alt="Po polsku" height="30"></picture>
 <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="zrzuty-github/odznaki/licencja-ciemny.png"><img src="zrzuty-github/odznaki/licencja-jasny.png" alt="Licencja Apache-2.0" height="30"></picture></a>
 
-**[Co nowego](#-co-nowego-w-230-pl) · [Galeria](#%EF%B8%8F-galeria) · [Instalacja](#-instalacja) · [Pytania](#-pytania) · [English](#english)**
+**[Co nowego](#-co-nowego-w-250-pl) · [Galeria](#%EF%B8%8F-galeria) · [Instalacja](#-instalacja) · [Pytania](#-pytania) · [English](#english)**
 
 </div>
 
 > [!TIP]
-> **Masz już mod PL 2.2.0-pl lub nowszy?** Launcher sam zaproponuje wersję 2.3.0-pl w **Ustawienia → Aktualizacje**. Ustawienia zostają.
+> **Masz już mod PL 2.2.0-pl lub nowszy?** Launcher sam zaproponuje wersję 2.5.0-pl w **Ustawienia → Aktualizacje**. Ustawienia zostają.
 
-## ✨ Co nowego w 2.3.0-pl
+## ✨ Co nowego w 2.5.0-pl
 
-<table>
-<tr>
-<td width="42%"><img src="zrzuty-github/gotowe/centrum-pamiec.webp" alt="Centrum sterowania z zaznaczoną kapsułą Pamięć: zielony pierścień wokół ikony i procent zajętej pamięci"></td>
-<td>
+<img src="zrzuty-github/gotowe/centrum-powiadomienia.webp" alt="Centrum sterowania na rozmytym ekranie głównym: po lewej kolumna z dwoma powiadomieniami SMS, po prawej kapsuły, okrągłe przyciski i pogoda" width="100%">
 
-### 🟢 Pamięć w Centrum sterowania
+- 🔔 **Powiadomienia w Centrum sterowania**: kolumna z powiadomieniami aplikacji po lewej. Strzałka w lewo na zaznaczonym powiadomieniu je usuwa, a koło zębate pozwala ukryć wybrane aplikacje.
+- 🎵 **Odtwarzacz w Centrum**: gdy coś gra, pod pogodą pojawia się okładka, tytuł i przyciski odtwarzania.
+- 🔒 **Blokada aplikacji i PIN profilu**: 4-cyfrowy PIN na wybrane aplikacje i opcjonalny PIN profilu po włączeniu telewizora.
+- 📱 **Okno „Aplikacje”**: wszystkie aplikacje w szklanym oknie, także nad inną aplikacją, pod wybranym przyciskiem pilota.
+- 🌫️ **Rozmyte tło pod Centrum i oknami**: ekran główny pod spodem się rozmywa, więc wszystko jest czytelne. Przezroczyste tło wybierzesz w ustawieniach Centrum sterowania.
+- 🖼️ **Jakość tapet**: maksymalna rozdzielczość tapet z dysku i z internetu.
+- 🧹 **Bez wersetu biblijnego** (po hiszpańsku), tak jak wcześniej bez godzin modlitw, krykieta, notatek i kalendarza.
 
-Zielony pierścień wokół ikony pokazuje, ile pamięci jest zajęte. <kbd>OK</kbd> porządkuje pamięć, a aplikacja na ekranie zostaje. Przytrzymane <kbd>OK</kbd> otwiera ostatnie aplikacje.
-
-</td>
-</tr>
-</table>
-
-- 🔎 **Wyszukiwarka z zakładkami**: Wszystkie, Filmy i TV, YouTube oraz wyszukiwanie w aplikacjach. Otworzysz ją też nad inną aplikacją.
-- 🧱 **Dok w 1–3 rzędach**: aplikacje przenosisz także między rzędami.
-- ⚡ **Lżejszy w spoczynku**: ekran główny i usługa przycisków prawie nie zajmują procesora.
-- ⬇️ **Pewniejsze aktualizacje**: instalacja przez ADB, a gdy ADB nie działa, instalacja ręczna prosto z okna aktualizacji.
-- 🗣️ **Słowa jak w tvOS 27**: Wróć, Ponów, Położenie, Dzisiaj, „Porządkuję…”.
-- 🧹 **Mniej zbędnych kafelków**: bez godzin modlitw, krykieta, notatek i kalendarza. „Teraz w kinach” włączysz w ustawieniach.
-
-Pełna lista zmian: [wydanie 2.3.0-pl](https://github.com/premiumsmart/tvOS-Launcher-PL/releases/tag/2.3.0-pl).
+Pełna lista zmian: [wydanie 2.5.0-pl](https://github.com/premiumsmart/tvOS-Launcher-PL/releases/tag/2.5.0-pl).
 
 ## 🖼️ Galeria
 
@@ -116,7 +106,7 @@ Zmiany nakłada [pl/naloz.py](pl/naloz.py) na kod oryginału, a polskie teksty [
 <summary><b>🇬🇧 English</b></summary>
 <br>
 
-A Polish version of [tvOS Launcher by techgenius1](https://github.com/techgenius1/tvOS-Launcher), based on 2.3.0: a tvOS 27-style home screen for Android TV and Google TV (Android 7.0 or later) with Liquid Glass tiles for football, popular titles and weather, a tvOS 27-style Control Center with a memory ring, a clock that hides behind cars thanks to an on-device TensorFlow Lite car detector, and updates straight from this repository.
+A Polish version of [tvOS Launcher by techgenius1](https://github.com/techgenius1/tvOS-Launcher), based on 2.5.0: a tvOS 27-style home screen for Android TV and Google TV (Android 7.0 or later) with Liquid Glass tiles for football, popular titles and weather, a tvOS 27-style Control Center with a memory ring and notifications on a blurred background, app lock with a PIN, a clock that hides behind cars thanks to an on-device TensorFlow Lite car detector, and updates straight from this repository.
 
 **[Download the APK](https://github.com/premiumsmart/tvOS-Launcher-PL/releases/latest/download/tvOS-Launcher-PL.apk)**, copy it to your TV with a USB drive or Send files to TV, open it in a file manager and complete the Polish setup wizard. The mod is signed with a different key than the original, so uninstall the original first (save a settings backup in **Settings → About**). The mod never turns off ADB or USB debugging.
 

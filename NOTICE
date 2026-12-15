@@ -41,6 +41,12 @@ on the original's Polish resources. It keeps the mod's tvOS 27 Control Center,
 shows memory use as a ring in its Memory capsule, removes the prayer times,
 cricket, notes, calendar and memory cleanup tiles, and shows the TV inputs tile
 only on devices with HDMI or AV inputs.
+Version 2.5.0-pl is based on tvOS Launcher 2.5.0. It removes the Bible Verse
+widget, makes the original's blurred background the Control Center default again
+(switching once from the transparent default stored by earlier mod versions) so
+the new notifications column stays readable, blurs the home screen under the All
+Apps window as well, and adapts the tvOS 27 Control Center layout and remote
+navigation to the notifications panel and media controls.
 
 Additional bundled components:
 
